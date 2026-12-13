@@ -1,0 +1,132 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  // MySQL (Hostinger / MariaDB). DATABASE_URL example:
+  //   mysql://u123456_user:PASSWORD@localhost:3306/u123456_dbname
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String
+  storeId   String?  @unique
+  store     Store?   @relation(fields: [storeId], references: [id])
+  createdAt DateTime @default(now())
+}
+
+model Store {
+  id             String  @id @default(cuid())
+  slug           String  @unique
+  name           String
+  licenceNumbers String  @db.Text // e.g. "Form 20B: ...., Form 21B: ...."
+  licenceHolder  String
+  address        String  @db.Text
+  phone          String?
+  isHospital     Boolean @default(false)
+  published      Boolean @default(false)
+
+  stockUpdatedAt DateTime? // last time stock was added/edited/confirmed (weekly-freshness source)
+
+  whatsappNumber String? // number to receive weekly reminders
+  whatsappOptIn  Boolean   @default(true)
+  lastReminderAt DateTime?
+
+  user         User?
+  pharmacist   Pharmacist?
+  stockItems   StockItem[]
+  stockUploads StockUpload[]
+  reminderLogs ReminderLog[]
+  importJobs   ImportJob[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Audit trail of weekly-update reminders we attempted to send.
+model ReminderLog {
+  id        String   @id @default(cuid())
+  storeId   String
+  store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  channel   String // "whatsapp"
+  to        String
+  status    String // "sent" | "dryrun" | "failed"
+  detail    String?  @db.Text
+  createdAt DateTime @default(now())
+
+  @@index([storeId])
+}
+
+model Pharmacist {
+  id        String  @id @default(cuid())
+  storeId   String  @unique
+  store     Store   @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  name      String
+  regNumber String // State Pharmacy Council registration number
+  photoUrl  String? @db.Text // optional external image URL
+  photoData Bytes?  @db.LongBlob // uploaded image bytes (served via /api/photo/[storeId])
+  photoMime String? // content-type of the uploaded image
+}
+
+model StockItem {
+  id           String   @id @default(cuid())
+  storeId      String
+  store        Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  name         String
+  manufacturer String?
+  brand        String?
+  generic      String? // salt / generic name
+  mrp          Float?
+  ptr          Float? // hospital pharmacies: price-to-retailer
+  ptc          Float? // hospital pharmacies: price-to-consumer
+  quantity     Int?
+  unit         String? // e.g. "strips", "boxes", "bottles"
+  createdAt    DateTime @default(now())
+
+  @@index([storeId])
+}
+
+// A pending stock import parsed from an uploaded billing-software file, held
+// while the store confirms the column mapping before it is applied.
+model ImportJob {
+  id        String   @id @default(cuid())
+  storeId   String
+  store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  source    String // detected format: "Marg" | "Vyapar" | "Tally" | "Generic"
+  headers   String   @db.Text // JSON: string[]
+  rows      String   @db.LongText // JSON: string[][] (can be large)
+  mapping   String   @db.Text // JSON: Record<field, columnIndex>
+  createdAt DateTime @default(now())
+
+  @@index([storeId])
+}
+
+// Shared, pre-loaded catalog of medicines that stores search and tap to add,
+// so they never have to type full medicine details (or a CSV).
+model Medicine {
+  id           String  @id @default(cuid())
+  name         String  @unique // VARCHAR(191) — indexed, so kept short
+  manufacturer String? @db.Text
+  brand        String?
+  generic      String? @db.Text
+  mrp          Float?
+  packForm     String? @db.Text // e.g. "Strip of 10 tablets"
+  unit         String? // default stock unit, e.g. "strips"
+
+  @@index([name])
+}
+
+// One row per weekly stock refresh — its createdAt is the "last updated" proof
+// that FSDA inspectors look for.
+model StockUpload {
+  id        String   @id @default(cuid())
+  storeId   String
+  store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  itemCount Int
+  createdAt DateTime @default(now())
+
+  @@index([storeId])
+}

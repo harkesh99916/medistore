@@ -1,0 +1,120 @@
+import { prisma } from "@/lib/db";
+import { stockIsFresh, daysSince, STOCK_FRESH_WINDOW_DAYS } from "@/lib/compliance";
+import { sendWhatsApp } from "@/lib/whatsapp";
+
+// Don't re-send a reminder to the same store within this many days.
+export const REMINDER_COOLDOWN_DAYS = 3;
+
+function baseUrl(): string {
+  return process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000";
+}
+
+export function buildReminderMessage(
+  storeName: string,
+  lastUpload: Date | null,
+  link: string,
+): string {
+  const staleInfo = lastUpload
+    ? `Your medicine stock was last updated ${daysSince(lastUpload)} day(s) ago.`
+    : `You have not uploaded your medicine stock yet.`;
+
+  return (
+    `Reminder from your FSDA compliance portal for ${storeName}.\n\n` +
+    `${staleInfo} UP FSDA requires stock to be refreshed at least every ` +
+    `${STOCK_FRESH_WINDOW_DAYS} days.\n\n` +
+    `Please update now: ${link}`
+  );
+}
+
+export type ReminderOutcome = {
+  storeId: string;
+  name: string;
+  status: "sent" | "dryrun" | "failed";
+  detail?: string;
+};
+
+type Summary = {
+  checked: number;
+  sent: number;
+  dryRun: number;
+  failed: number;
+  skipped: number;
+  outcomes: ReminderOutcome[];
+};
+
+async function dispatch(
+  store: { id: string; name: string; whatsappNumber: string | null },
+  lastUpload: Date | null,
+): Promise<ReminderOutcome> {
+  if (!store.whatsappNumber) {
+    return { storeId: store.id, name: store.name, status: "failed", detail: "No WhatsApp number" };
+  }
+
+  const message = buildReminderMessage(store.name, lastUpload, `${baseUrl()}/dashboard/stock`);
+  const result = await sendWhatsApp(store.whatsappNumber, message);
+  const status: ReminderOutcome["status"] = result.ok
+    ? result.dryRun
+      ? "dryrun"
+      : "sent"
+    : "failed";
+
+  await prisma.reminderLog.create({
+    data: {
+      storeId: store.id,
+      channel: "whatsapp",
+      to: store.whatsappNumber,
+      status,
+      detail: result.detail ?? null,
+    },
+  });
+
+  if (result.ok) {
+    await prisma.store.update({
+      where: { id: store.id },
+      data: { lastReminderAt: new Date() },
+    });
+  }
+
+  return { storeId: store.id, name: store.name, status, detail: result.detail };
+}
+
+/**
+ * Scan all opted-in, published stores and remind those whose stock is stale and
+ * who haven't been reminded recently. `force` ignores the staleness/cooldown
+ * checks (used by scheduled catch-up runs or manual triggers).
+ */
+export async function runStockReminders(opts?: { force?: boolean }): Promise<Summary> {
+  const stores = await prisma.store.findMany({
+    where: { published: true, whatsappOptIn: true, whatsappNumber: { not: null } },
+  });
+
+  const summary: Summary = { checked: stores.length, sent: 0, dryRun: 0, failed: 0, skipped: 0, outcomes: [] };
+
+  for (const store of stores) {
+    const lastUpload = store.stockUpdatedAt;
+    const needs = !stockIsFresh(store.stockUpdatedAt);
+    const recentlyReminded =
+      store.lastReminderAt !== null && daysSince(store.lastReminderAt) < REMINDER_COOLDOWN_DAYS;
+
+    if (!opts?.force && (!needs || recentlyReminded)) {
+      summary.skipped++;
+      continue;
+    }
+
+    const outcome = await dispatch(store, lastUpload);
+    summary.outcomes.push(outcome);
+    if (outcome.status === "sent") summary.sent++;
+    else if (outcome.status === "dryrun") summary.dryRun++;
+    else summary.failed++;
+  }
+
+  return summary;
+}
+
+/** Send a single reminder to one store now, regardless of staleness. */
+export async function sendReminderForStore(storeId: string): Promise<ReminderOutcome> {
+  const store = await prisma.store.findUnique({ where: { id: storeId } });
+  if (!store) return { storeId, name: "", status: "failed", detail: "Store not found" };
+
+  return dispatch(store, store.stockUpdatedAt);
+}

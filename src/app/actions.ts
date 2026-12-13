@@ -1,0 +1,394 @@
+"use server";
+
+import bcrypt from "bcryptjs";
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
+import { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/db";
+import { createSession, destroySession, getSession } from "@/lib/auth";
+import { MAX_PHOTO_BYTES, isAllowedPhotoMime } from "@/lib/photo";
+import { sendReminderForStore } from "@/lib/reminders";
+import { rateLimit } from "@/lib/ratelimit";
+import {
+  parseTable,
+  detectSource,
+  autoMap,
+  mapRows,
+  MAX_IMPORT_ROWS,
+  MAX_IMPORT_BYTES,
+  type Mapping,
+} from "@/lib/import";
+
+function slugify(s: string): string {
+  return (
+    s
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "store"
+  );
+}
+
+export async function signupAction(formData: FormData) {
+  const email = String(formData.get("email") || "").trim().toLowerCase();
+  const password = String(formData.get("password") || "");
+  const storeName = String(formData.get("storeName") || "").trim();
+
+  if (!email || !password || !storeName) {
+    redirect("/signup?error=missing");
+  }
+  if (password.length < 6) {
+    redirect("/signup?error=weak");
+  }
+
+  const existing = await prisma.user.findUnique({ where: { email } });
+  if (existing) {
+    redirect("/signup?error=exists");
+  }
+
+  let slug = slugify(storeName);
+  if (await prisma.store.findUnique({ where: { slug } })) {
+    slug = `${slug}-${Math.random().toString(36).slice(2, 6)}`;
+  }
+
+  const store = await prisma.store.create({
+    data: { slug, name: storeName, licenceNumbers: "", licenceHolder: "", address: "" },
+  });
+  const user = await prisma.user.create({
+    data: { email, password: await bcrypt.hash(password, 10), storeId: store.id },
+  });
+
+  await createSession({ userId: user.id, storeId: store.id });
+  redirect("/dashboard");
+}
+
+export async function loginAction(formData: FormData) {
+  const email = String(formData.get("email") || "").trim().toLowerCase();
+  const password = String(formData.get("password") || "");
+
+  // Rate-limit by IP + email: 5 attempts per 10 minutes.
+  const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  if (!rateLimit(`login:${ip}:${email}`, 5, 10 * 60 * 1000)) {
+    redirect("/login?error=ratelimited");
+  }
+
+  const user = await prisma.user.findUnique({ where: { email } });
+  if (!user || !user.storeId || !(await bcrypt.compare(password, user.password))) {
+    redirect("/login?error=invalid");
+  }
+
+  await createSession({ userId: user!.id, storeId: user!.storeId! });
+  redirect("/dashboard");
+}
+
+export async function logoutAction() {
+  await destroySession();
+  redirect("/login");
+}
+
+export async function updateStoreAction(formData: FormData) {
+  const session = await getSession();
+  if (!session) redirect("/login");
+
+  // --- pharmacist photo handling -----------------------------------------
+  const removePhoto = formData.get("removePhoto") === "on";
+  const photoUrlInput = String(formData.get("pharmacistPhotoUrl") || "").trim() || null;
+  const file = formData.get("pharmacistPhotoFile") as File | null;
+
+  // undefined => leave the stored image unchanged; null => clear it.
+  const photoFields: { photoData?: Uint8Array<ArrayBuffer> | null; photoMime?: string | null } = {};
+
+  if (removePhoto) {
+    photoFields.photoData = null;
+    photoFields.photoMime = null;
+  }
+
+  if (file && file.size > 0) {
+    if (!isAllowedPhotoMime(file.type)) {
+      redirect("/dashboard/store?error=phototype");
+    }
+    if (file.size > MAX_PHOTO_BYTES) {
+      redirect("/dashboard/store?error=photosize");
+    }
+    const buffer = await file.arrayBuffer();
+    const bytes = new Uint8Array(buffer.byteLength);
+    bytes.set(new Uint8Array(buffer));
+    photoFields.photoData = bytes;
+    photoFields.photoMime = file.type;
+  }
+
+  await prisma.store.update({
+    where: { id: session!.storeId },
+    data: {
+      name: String(formData.get("name") || "").trim(),
+      licenceNumbers: String(formData.get("licenceNumbers") || "").trim(),
+      licenceHolder: String(formData.get("licenceHolder") || "").trim(),
+      address: String(formData.get("address") || "").trim(),
+      phone: String(formData.get("phone") || "").trim() || null,
+      isHospital: formData.get("isHospital") === "on",
+      published: formData.get("published") === "on",
+    },
+  });
+
+  const name = String(formData.get("pharmacistName") || "").trim();
+  const regNumber = String(formData.get("pharmacistReg") || "").trim();
+  const photoUrl = removePhoto ? null : photoUrlInput;
+
+  await prisma.pharmacist.upsert({
+    where: { storeId: session!.storeId },
+    create: { storeId: session!.storeId, name, regNumber, photoUrl, ...photoFields },
+    update: { name, regNumber, photoUrl, ...photoFields },
+  });
+
+  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/store");
+  redirect("/dashboard/store?saved=1");
+}
+
+export async function updateReminderSettingsAction(formData: FormData) {
+  const session = await getSession();
+  if (!session) redirect("/login");
+
+  await prisma.store.update({
+    where: { id: session!.storeId },
+    data: {
+      whatsappNumber: String(formData.get("whatsappNumber") || "").trim() || null,
+      whatsappOptIn: formData.get("whatsappOptIn") === "on",
+    },
+  });
+
+  revalidatePath("/dashboard/reminders");
+  redirect("/dashboard/reminders?saved=1");
+}
+
+export async function sendTestReminderAction() {
+  const session = await getSession();
+  if (!session) redirect("/login");
+
+  const outcome = await sendReminderForStore(session!.storeId);
+  revalidatePath("/dashboard/reminders");
+  redirect(`/dashboard/reminders?tested=${outcome.status}`);
+}
+
+// Marks stock as refreshed now — the weekly-freshness source of truth.
+async function touchStock(storeId: string) {
+  await prisma.store.update({
+    where: { id: storeId },
+    data: { stockUpdatedAt: new Date() },
+  });
+}
+
+function parseNum(v: FormDataEntryValue | null): number | null {
+  const n = parseFloat(String(v ?? "").replace(/[^0-9.]/g, ""));
+  return Number.isNaN(n) ? null : n;
+}
+
+function parseQty(v: FormDataEntryValue | null): number {
+  const n = parseInt(String(v ?? "").replace(/[^0-9]/g, ""), 10);
+  return Number.isNaN(n) ? 0 : n;
+}
+
+export async function addStockItemAction(formData: FormData) {
+  const session = await getSession();
+  if (!session) redirect("/login");
+
+  const name = String(formData.get("name") || "").trim();
+  if (!name) return;
+
+  const quantity = parseQty(formData.get("quantity"));
+
+  // If this medicine is already in stock, add to its quantity instead of duplicating.
+  const existing = await prisma.stockItem.findFirst({
+    where: { storeId: session!.storeId, name },
+  });
+
+  if (existing) {
+    await prisma.stockItem.update({
+      where: { id: existing.id },
+      data: { quantity: (existing.quantity ?? 0) + quantity },
+    });
+  } else {
+    await prisma.stockItem.create({
+      data: {
+        storeId: session!.storeId,
+        name,
+        manufacturer: String(formData.get("manufacturer") || "").trim() || null,
+        brand: String(formData.get("brand") || "").trim() || null,
+        generic: String(formData.get("generic") || "").trim() || null,
+        mrp: parseNum(formData.get("mrp")),
+        unit: String(formData.get("unit") || "").trim() || null,
+        quantity,
+      },
+    });
+  }
+
+  await touchStock(session!.storeId);
+  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/stock");
+}
+
+export async function updateStockQtyAction(formData: FormData) {
+  const session = await getSession();
+  if (!session) redirect("/login");
+
+  const id = String(formData.get("id") || "");
+  const quantity = parseQty(formData.get("quantity"));
+
+  // Scope the update to this store's own items.
+  await prisma.stockItem.updateMany({
+    where: { id, storeId: session!.storeId },
+    data: { quantity },
+  });
+
+  await touchStock(session!.storeId);
+  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/stock");
+}
+
+export async function removeStockItemAction(formData: FormData) {
+  const session = await getSession();
+  if (!session) redirect("/login");
+
+  const id = String(formData.get("id") || "");
+  await prisma.stockItem.deleteMany({ where: { id, storeId: session!.storeId } });
+
+  await touchStock(session!.storeId);
+  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/stock");
+}
+
+export async function importStockFileAction(formData: FormData) {
+  const session = await getSession();
+  if (!session) redirect("/login");
+
+  const file = formData.get("file") as File | null;
+  if (!file || file.size === 0) {
+    redirect("/dashboard/stock?error=nofile");
+  }
+  if (file!.size > MAX_IMPORT_BYTES) {
+    redirect("/dashboard/stock?error=toobig");
+  }
+
+  const name = file!.name || "upload.csv";
+  const { headers: cols, rows } = await parseTable(name, await file!.arrayBuffer());
+
+  if (cols.length === 0 || rows.length === 0) {
+    redirect("/dashboard/stock?error=empty");
+  }
+
+  const source = detectSource(cols);
+  const mapping = autoMap(cols);
+
+  const job = await prisma.importJob.create({
+    data: {
+      storeId: session!.storeId,
+      source,
+      headers: JSON.stringify(cols),
+      rows: JSON.stringify(rows.slice(0, MAX_IMPORT_ROWS)),
+      mapping: JSON.stringify(mapping),
+    },
+  });
+
+  redirect(`/dashboard/stock/import/${job.id}`);
+}
+
+export async function confirmImportAction(formData: FormData) {
+  const session = await getSession();
+  if (!session) redirect("/login");
+
+  const jobId = String(formData.get("jobId") || "");
+  const mode = String(formData.get("mode") || "replace"); // "replace" | "merge"
+
+  let mapping: Mapping = {};
+  try {
+    mapping = JSON.parse(String(formData.get("mapping") || "{}"));
+  } catch {
+    mapping = {};
+  }
+
+  const job = await prisma.importJob.findFirst({
+    where: { id: jobId, storeId: session!.storeId },
+  });
+  if (!job) redirect("/dashboard/stock?error=empty");
+
+  const rows: string[][] = JSON.parse(job!.rows);
+  const items = mapRows(rows, mapping);
+  if (items.length === 0) {
+    redirect(`/dashboard/stock/import/${jobId}?error=nomap`);
+  }
+
+  if (mode === "merge") {
+    // Fetch existing items once, then apply all changes in a single transaction
+    // (avoids N+1 queries and partial writes on mid-import failure).
+    const existingItems = await prisma.stockItem.findMany({
+      where: { storeId: session!.storeId },
+    });
+    const byName = new Map(existingItems.map((i) => [i.name, i]));
+
+    const ops: Prisma.PrismaPromise<unknown>[] = items.map((item) => {
+      const existing = byName.get(item.name);
+      if (existing) {
+        return prisma.stockItem.update({
+          where: { id: existing.id },
+          data: {
+            manufacturer: item.manufacturer ?? existing.manufacturer,
+            brand: item.brand ?? existing.brand,
+            generic: item.generic ?? existing.generic,
+            mrp: item.mrp ?? existing.mrp,
+            ptr: item.ptr ?? existing.ptr,
+            ptc: item.ptc ?? existing.ptc,
+            unit: item.unit ?? existing.unit,
+            quantity: (existing.quantity ?? 0) + (item.quantity ?? 0),
+          },
+        });
+      }
+      return prisma.stockItem.create({ data: { ...item, storeId: session!.storeId } });
+    });
+
+    ops.push(
+      prisma.store.update({
+        where: { id: session!.storeId },
+        data: { stockUpdatedAt: new Date() },
+      }),
+    );
+
+    await prisma.$transaction(ops);
+  } else {
+    await prisma.$transaction([
+      prisma.stockItem.deleteMany({ where: { storeId: session!.storeId } }),
+      prisma.stockItem.createMany({
+        data: items.map((i) => ({ ...i, storeId: session!.storeId })),
+      }),
+      prisma.store.update({
+        where: { id: session!.storeId },
+        data: { stockUpdatedAt: new Date() },
+      }),
+    ]);
+  }
+
+  await prisma.importJob.delete({ where: { id: jobId } });
+
+  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/stock");
+  redirect(`/dashboard/stock?imported=${items.length}`);
+}
+
+export async function cancelImportAction(formData: FormData) {
+  const session = await getSession();
+  if (!session) redirect("/login");
+
+  const jobId = String(formData.get("jobId") || "");
+  await prisma.importJob.deleteMany({ where: { id: jobId, storeId: session!.storeId } });
+  redirect("/dashboard/stock");
+}
+
+export async function confirmStockAction() {
+  const session = await getSession();
+  if (!session) redirect("/login");
+
+  await touchStock(session!.storeId);
+  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/stock");
+  redirect("/dashboard/stock?confirmed=1");
+}

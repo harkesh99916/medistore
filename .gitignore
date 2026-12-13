@@ -1,0 +1,24 @@
+node_modules
+.next
+/build
+/out
+next-env.d.ts
+
+# local database
+/prisma/dev.db
+/prisma/dev.db-journal
+/dev.db
+/dev.db-journal
+
+# env
+.env
+
+# misc
+*.log
+.DS_Store
+
+# local throwaway mysql
+/.tmp-mysql
+
+# large catalogue CSV (seeded directly into MySQL; keep local)
+/prisma/data/
