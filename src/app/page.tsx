@@ -17,6 +17,12 @@ export default function HomePage() {
           </Link>
           <nav className="flex items-center gap-2">
             <Link
+              href="/templates"
+              className="hidden rounded-lg px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 sm:inline-block"
+            >
+              Designs
+            </Link>
+            <Link
               href="/login"
               className="rounded-lg px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100"
             >
