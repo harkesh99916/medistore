@@ -118,6 +118,10 @@ export async function updateStoreAction(formData: FormData) {
     photoFields.photoMime = file.type;
   }
 
+  const TEMPLATE_KEYS = ["classic", "modern", "minimal", "bold", "clinical"];
+  const templateInput = String(formData.get("template") || "").trim();
+  const template = TEMPLATE_KEYS.includes(templateInput) ? templateInput : "classic";
+
   await prisma.store.update({
     where: { id: session!.storeId },
     data: {
@@ -128,6 +132,7 @@ export async function updateStoreAction(formData: FormData) {
       phone: String(formData.get("phone") || "").trim() || null,
       isHospital: formData.get("isHospital") === "on",
       published: formData.get("published") === "on",
+      template,
     },
   });
 

@@ -28,6 +28,7 @@ model Store {
   phone          String?
   isHospital     Boolean @default(false)
   published      Boolean @default(false)
+  template       String  @default("classic") // public-page design: classic|modern|minimal|bold|clinical
 
   stockUpdatedAt DateTime? // last time stock was added/edited/confirmed (weekly-freshness source)
 

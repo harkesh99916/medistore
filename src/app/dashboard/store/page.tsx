@@ -11,6 +11,14 @@ const ERRORS: Record<string, string> = {
   photosize: "Photo is too large. Please use an image under 2 MB.",
 };
 
+const TEMPLATES: { key: string; label: string; description: string }[] = [
+  { key: "classic", label: "Classic", description: "Clean white cards, emerald accents — the safe professional default." },
+  { key: "modern", label: "Modern", description: "Gradient header with soft rounded cards." },
+  { key: "minimal", label: "Minimal", description: "Lots of whitespace, thin dividers, understated." },
+  { key: "bold", label: "Bold", description: "Dark high-contrast header and large type." },
+  { key: "clinical", label: "Clinical", description: "Blue medical/form look with a striped table." },
+];
+
 export default async function StoreDetailsPage({
   searchParams,
 }: {
@@ -124,6 +132,56 @@ export default async function StoreDetailsPage({
             name="published"
             defaultChecked={store.published}
           />
+        </Section>
+
+        <Section title="Public page design">
+          <p className="text-sm text-slate-500">
+            Choose how your public compliance page looks. Click “Preview” to see
+            each design with your own data before saving.
+          </p>
+          <div className="space-y-3">
+            {TEMPLATES.map((tpl) => {
+              const selected = (store.template || "classic") === tpl.key;
+              return (
+                <label
+                  key={tpl.key}
+                  className={`flex cursor-pointer items-start gap-3 rounded-lg border p-4 transition ${
+                    selected
+                      ? "border-emerald-500 bg-emerald-50 ring-1 ring-emerald-500"
+                      : "border-slate-200 hover:border-slate-300"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="template"
+                    value={tpl.key}
+                    defaultChecked={selected}
+                    className="mt-1 h-4 w-4 border-slate-300 text-emerald-600"
+                  />
+                  <span className="flex-1">
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="font-semibold">{tpl.label}</span>
+                      <a
+                        href={`/s/${store.slug}?t=${tpl.key}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-xs font-semibold text-emerald-600 hover:underline"
+                      >
+                        Preview ↗
+                      </a>
+                    </span>
+                    <span className="mt-0.5 block text-sm text-slate-500">
+                      {tpl.description}
+                    </span>
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+          <p className="text-xs text-slate-400">
+            Preview works even before you publish. The design only goes live on
+            your public page after you click “Save changes”.
+          </p>
         </Section>
 
         <button className="rounded-lg bg-emerald-600 px-5 py-3 font-semibold text-white hover:bg-emerald-700">
