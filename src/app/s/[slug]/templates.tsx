@@ -1,6 +1,10 @@
-import Link from "next/link";
+import { StockTable, type StockRow, type StockTheme } from "./StockTable";
 
-/** Data every template receives — mapped from the Prisma store in page.tsx. */
+export type { StockRow } from "./StockTable";
+
+/** Data every template receives — mapped from the Prisma store in page.tsx.
+ * Templates render only the page BODY; the shared SiteHeader/SiteFooter and the
+ * max-w-6xl container are provided by page.tsx. */
 export type TemplateData = {
   name: string;
   slug: string;
@@ -15,18 +19,6 @@ export type TemplateData = {
   stockItems: StockRow[];
   fresh: boolean;
   stockLabel: string;
-};
-
-export type StockRow = {
-  id: string;
-  name: string;
-  brand: string | null;
-  manufacturer: string | null;
-  generic: string | null;
-  mrp: number | null;
-  ptr: number | null;
-  ptc: number | null;
-  quantity: number | null;
 };
 
 export type TemplateKey = "classic" | "modern" | "minimal" | "bold" | "clinical";
@@ -54,76 +46,6 @@ function Photo({ src, alt, className }: { src: string; alt: string; className: s
   return <img src={src} alt={alt} className={className} />;
 }
 
-type TableTheme = {
-  wrap: string;
-  thead: string;
-  th: string;
-  tr: (i: number) => string;
-  td: string;
-  empty: string;
-};
-
-function StockTable({
-  items,
-  isHospital,
-  theme,
-}: {
-  items: StockRow[];
-  isHospital: boolean;
-  theme: TableTheme;
-}) {
-  const cols = isHospital ? 7 : 5;
-  return (
-    <div className={theme.wrap}>
-      <table className="w-full text-left text-sm">
-        <thead className={theme.thead}>
-          <tr>
-            <th className={theme.th}>Medicine</th>
-            <th className={theme.th}>Manufacturer</th>
-            <th className={theme.th}>Generic</th>
-            <th className={theme.th}>MRP (₹)</th>
-            {isHospital && <th className={theme.th}>PTR (₹)</th>}
-            {isHospital && <th className={theme.th}>PTC (₹)</th>}
-            <th className={theme.th}>In stock</th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.length === 0 ? (
-            <tr>
-              <td colSpan={cols} className={theme.empty}>
-                No stock uploaded yet.
-              </td>
-            </tr>
-          ) : (
-            items.map((item, i) => (
-              <tr key={item.id} className={theme.tr(i)}>
-                <td className={`${theme.td} font-medium`}>
-                  {item.name}
-                  {item.brand ? <span className="opacity-50"> · {item.brand}</span> : null}
-                </td>
-                <td className={`${theme.td} opacity-80`}>{item.manufacturer || "—"}</td>
-                <td className={`${theme.td} opacity-80`}>{item.generic || "—"}</td>
-                <td className={theme.td}>{item.mrp != null ? item.mrp.toFixed(2) : "—"}</td>
-                {isHospital && <td className={theme.td}>{item.ptr != null ? item.ptr.toFixed(2) : "—"}</td>}
-                {isHospital && <td className={theme.td}>{item.ptc != null ? item.ptc.toFixed(2) : "—"}</td>}
-                <td className={theme.td}>{item.quantity != null ? item.quantity : "—"}</td>
-              </tr>
-            ))
-          )}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-function Disclaimer({ className }: { className: string }) {
-  return (
-    <span className={className}>
-      Published for UP FSDA transparency (Order FSDA/OC/2026-27/3208). Data maintained by the store.
-    </span>
-  );
-}
-
 const kind = (isHospital: boolean) => (isHospital ? "Hospital Pharmacy" : "Retail Pharmacy");
 
 /* -------------------------------------------------------------------------- */
@@ -132,7 +54,7 @@ const kind = (isHospital: boolean) => (isHospital ? "Hospital Pharmacy" : "Retai
 
 function Classic(d: TemplateData) {
   return (
-    <main className="mx-auto max-w-4xl px-6 py-10">
+    <>
       <header className="rounded-2xl border border-slate-200 bg-white p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
@@ -167,45 +89,27 @@ function Classic(d: TemplateData) {
       </section>
 
       <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-6">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-semibold">Medicine Stock</h2>
-          <span className={`rounded-full px-3 py-1 text-xs font-semibold ${d.fresh ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}>
-            {d.stockLabel}
-          </span>
+          <span className={freshBadge(d.fresh)}>{d.stockLabel}</span>
         </div>
-        <div className="mt-4">
-          <StockTable
-            items={d.stockItems}
-            isHospital={d.isHospital}
-            theme={{
-              wrap: "overflow-x-auto",
-              thead: "border-b text-xs uppercase text-slate-500",
-              th: "py-2 pr-4",
-              tr: () => "border-b border-slate-100",
-              td: "py-2 pr-4",
-              empty: "py-6 text-center text-slate-400",
-            }}
-          />
-        </div>
+        <StockTable
+          items={d.stockItems}
+          isHospital={d.isHospital}
+          theme={{
+            wrap: "overflow-x-auto",
+            thead: "border-b text-xs uppercase text-slate-500",
+            th: "py-2 pr-4",
+            trBase: "border-b border-slate-100",
+            trAlt: "border-b border-slate-100",
+            td: "py-2 pr-4",
+            empty: "py-6 text-center text-slate-400",
+            searchInput: SEARCH_LIGHT,
+          }}
+        />
       </section>
-
-      <footer className="mt-6 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
-        <Disclaimer className="" />
-        <Link href={`/s/${d.slug}/standee`} className="font-semibold text-emerald-600 hover:underline">
-          Counter QR standee →
-        </Link>
-      </footer>
-    </main>
+    </>
   );
-
-  function KV({ k, v }: { k: string; v: string }) {
-    return (
-      <div className="flex justify-between gap-4">
-        <dt className="text-slate-500">{k}</dt>
-        <dd className="text-right font-medium">{v}</dd>
-      </div>
-    );
-  }
 }
 
 /* -------------------------------------------------------------------------- */
@@ -214,77 +118,51 @@ function Classic(d: TemplateData) {
 
 function Modern(d: TemplateData) {
   return (
-    <div className="min-h-screen bg-gradient-to-b from-teal-50 to-slate-50">
-      <main className="mx-auto max-w-4xl px-6 py-10">
-        <header className="overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-600 to-teal-500 p-8 text-white shadow-lg">
-          <div className="flex flex-wrap items-center justify-between gap-5">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-widest text-emerald-100">
-                {kind(d.isHospital)} • UP FSDA Disclosure
-              </p>
-              <h1 className="mt-2 text-4xl font-extrabold tracking-tight">{d.name}</h1>
-              <p className="mt-2 max-w-xl text-emerald-50">{d.address}</p>
-              {d.phone && <p className="mt-1 text-sm text-emerald-100">Phone: {d.phone}</p>}
-            </div>
-            {d.photoSrc && (
-              <Photo src={d.photoSrc} alt={`Pharmacist ${d.pharmacistName}`} className="h-28 w-28 rounded-2xl object-cover ring-4 ring-white/40" />
-            )}
+    <>
+      <header className="overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-600 to-teal-500 p-8 text-white shadow-lg">
+        <div className="flex flex-wrap items-center justify-between gap-5">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-widest text-emerald-100">
+              {kind(d.isHospital)} • UP FSDA Disclosure
+            </p>
+            <h1 className="mt-2 text-4xl font-extrabold tracking-tight">{d.name}</h1>
+            <p className="mt-2 max-w-xl text-emerald-50">{d.address}</p>
+            {d.phone && <p className="mt-1 text-sm text-emerald-100">Phone: {d.phone}</p>}
           </div>
-        </header>
+          {d.photoSrc && (
+            <Photo src={d.photoSrc} alt={`Pharmacist ${d.pharmacistName}`} className="h-28 w-28 rounded-2xl object-cover ring-4 ring-white/40" />
+          )}
+        </div>
+      </header>
 
-        <section className="mt-6 grid gap-5 sm:grid-cols-2">
-          <ModCard title="Drug Licence" rows={[["Licence number(s)", d.licenceNumbers || "—"], ["Licence holder", d.licenceHolder || "—"]]} />
-          <ModCard title="Registered Pharmacist" rows={[["Name", d.pharmacistName || "—"], ["Registration no.", d.pharmacistReg || "—"]]} />
-        </section>
+      <section className="mt-6 grid gap-5 sm:grid-cols-2">
+        <ModCard title="Drug Licence" rows={[["Licence number(s)", d.licenceNumbers || "—"], ["Licence holder", d.licenceHolder || "—"]]} />
+        <ModCard title="Registered Pharmacist" rows={[["Name", d.pharmacistName || "—"], ["Registration no.", d.pharmacistReg || "—"]]} />
+      </section>
 
-        <section className="mt-6 rounded-3xl bg-white p-6 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-xl font-bold text-slate-800">Medicine Stock</h2>
-            <span className={`rounded-full px-3 py-1 text-xs font-semibold ${d.fresh ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}>
-              {d.stockLabel}
-            </span>
-          </div>
-          <div className="mt-4">
-            <StockTable
-              items={d.stockItems}
-              isHospital={d.isHospital}
-              theme={{
-                wrap: "overflow-x-auto rounded-2xl ring-1 ring-slate-100",
-                thead: "bg-slate-50 text-xs uppercase text-slate-500",
-                th: "px-4 py-3",
-                tr: (i) => (i % 2 ? "bg-slate-50/50" : "bg-white"),
-                td: "px-4 py-3",
-                empty: "py-8 text-center text-slate-400",
-              }}
-            />
-          </div>
-        </section>
-
-        <footer className="mt-6 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
-          <Disclaimer className="" />
-          <Link href={`/s/${d.slug}/standee`} className="rounded-full bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-700">
-            Counter QR standee →
-          </Link>
-        </footer>
-      </main>
-    </div>
+      <section className="mt-6 rounded-3xl bg-white p-6 shadow-sm">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-xl font-bold text-slate-800">Medicine Stock</h2>
+          <span className={freshBadge(d.fresh)}>{d.stockLabel}</span>
+        </div>
+        <StockTable
+          items={d.stockItems}
+          isHospital={d.isHospital}
+          theme={{
+            wrap: "overflow-x-auto rounded-2xl ring-1 ring-slate-100",
+            thead: "bg-slate-50 text-xs uppercase text-slate-500",
+            th: "px-4 py-3",
+            trBase: "bg-white",
+            trAlt: "bg-slate-50/60",
+            td: "px-4 py-3",
+            empty: "py-8 text-center text-slate-400",
+            searchInput:
+              "mb-4 w-full rounded-full border border-slate-200 px-4 py-2 text-sm outline-none focus:border-emerald-500 sm:max-w-sm",
+          }}
+        />
+      </section>
+    </>
   );
-
-  function ModCard({ title, rows }: { title: string; rows: [string, string][] }) {
-    return (
-      <div className="rounded-2xl bg-white p-6 shadow-sm">
-        <h2 className="mb-3 text-base font-bold text-emerald-700">{title}</h2>
-        <dl className="space-y-2 text-sm">
-          {rows.map(([k, v]) => (
-            <div key={k} className="flex justify-between gap-4">
-              <dt className="text-slate-400">{k}</dt>
-              <dd className="text-right font-semibold text-slate-700">{v}</dd>
-            </div>
-          ))}
-        </dl>
-      </div>
-    );
-  }
 }
 
 /* -------------------------------------------------------------------------- */
@@ -293,7 +171,7 @@ function Modern(d: TemplateData) {
 
 function Minimal(d: TemplateData) {
   return (
-    <main className="mx-auto max-w-3xl px-6 py-16">
+    <>
       <header className="flex items-start justify-between gap-6 border-b border-slate-200 pb-8">
         <div>
           <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-slate-400">
@@ -314,50 +192,28 @@ function Minimal(d: TemplateData) {
       </section>
 
       <section className="border-t border-slate-200 pt-8">
-        <div className="flex items-baseline justify-between">
+        <div className="mb-4 flex items-baseline justify-between">
           <h2 className="text-sm font-medium uppercase tracking-[0.2em] text-slate-400">Medicine Stock</h2>
           <span className={`text-xs ${d.fresh ? "text-emerald-600" : "text-amber-600"}`}>{d.stockLabel}</span>
         </div>
-        <div className="mt-4">
-          <StockTable
-            items={d.stockItems}
-            isHospital={d.isHospital}
-            theme={{
-              wrap: "overflow-x-auto",
-              thead: "text-[11px] uppercase tracking-wider text-slate-300",
-              th: "py-2 pr-4 font-medium",
-              tr: () => "border-t border-slate-100",
-              td: "py-3 pr-4 text-slate-600",
-              empty: "py-8 text-center text-slate-300",
-            }}
-          />
-        </div>
+        <StockTable
+          items={d.stockItems}
+          isHospital={d.isHospital}
+          theme={{
+            wrap: "overflow-x-auto",
+            thead: "text-[11px] uppercase tracking-wider text-slate-300",
+            th: "py-2 pr-4 font-medium",
+            trBase: "border-t border-slate-100",
+            trAlt: "border-t border-slate-100",
+            td: "py-3 pr-4 text-slate-600",
+            empty: "py-8 text-center text-slate-300",
+            searchInput:
+              "mb-5 w-full border-0 border-b border-slate-200 bg-transparent px-0 py-2 text-sm outline-none focus:border-slate-800 sm:max-w-xs",
+          }}
+        />
       </section>
-
-      <footer className="mt-12 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-300">
-        <Disclaimer className="" />
-        <Link href={`/s/${d.slug}/standee`} className="text-slate-500 underline hover:text-slate-800">
-          Counter QR standee
-        </Link>
-      </footer>
-    </main>
+    </>
   );
-
-  function MinBlock({ title, rows }: { title: string; rows: [string, string][] }) {
-    return (
-      <div>
-        <h2 className="mb-4 text-sm font-medium uppercase tracking-[0.2em] text-slate-400">{title}</h2>
-        <dl className="space-y-3 text-sm">
-          {rows.map(([k, v]) => (
-            <div key={k}>
-              <dt className="text-xs text-slate-400">{k}</dt>
-              <dd className="mt-0.5 text-slate-800">{v}</dd>
-            </div>
-          ))}
-        </dl>
-      </div>
-    );
-  }
 }
 
 /* -------------------------------------------------------------------------- */
@@ -366,9 +222,9 @@ function Minimal(d: TemplateData) {
 
 function Bold(d: TemplateData) {
   return (
-    <div className="min-h-screen bg-slate-900">
-      <header className="bg-emerald-500">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-5 px-6 py-10">
+    <>
+      <header className="rounded-2xl bg-emerald-500 p-8">
+        <div className="flex flex-wrap items-center justify-between gap-5">
           <div>
             <p className="inline-block rounded bg-slate-900 px-2 py-1 text-xs font-black uppercase tracking-wider text-emerald-400">
               {kind(d.isHospital)} • UP FSDA
@@ -383,60 +239,36 @@ function Bold(d: TemplateData) {
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl px-6 py-8">
-        <section className="grid gap-5 sm:grid-cols-2">
-          <BoldCard title="Drug Licence" rows={[["Licence number(s)", d.licenceNumbers || "—"], ["Licence holder", d.licenceHolder || "—"]]} />
-          <BoldCard title="Registered Pharmacist" rows={[["Name", d.pharmacistName || "—"], ["Registration no.", d.pharmacistReg || "—"]]} />
-        </section>
+      <section className="mt-5 grid gap-5 sm:grid-cols-2">
+        <BoldCard title="Drug Licence" rows={[["Licence number(s)", d.licenceNumbers || "—"], ["Licence holder", d.licenceHolder || "—"]]} />
+        <BoldCard title="Registered Pharmacist" rows={[["Name", d.pharmacistName || "—"], ["Registration no.", d.pharmacistReg || "—"]]} />
+      </section>
 
-        <section className="mt-5 rounded-xl border-2 border-slate-700 bg-slate-800 p-6">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-2xl font-black uppercase tracking-tight text-white">Medicine Stock</h2>
-            <span className={`rounded px-3 py-1 text-xs font-black uppercase ${d.fresh ? "bg-emerald-400 text-slate-900" : "bg-amber-400 text-slate-900"}`}>
-              {d.stockLabel}
-            </span>
-          </div>
-          <div className="mt-4">
-            <StockTable
-              items={d.stockItems}
-              isHospital={d.isHospital}
-              theme={{
-                wrap: "overflow-x-auto text-slate-200",
-                thead: "border-b-2 border-slate-600 text-xs uppercase text-emerald-400",
-                th: "py-3 pr-4 font-black",
-                tr: () => "border-b border-slate-700",
-                td: "py-3 pr-4",
-                empty: "py-8 text-center text-slate-500",
-              }}
-            />
-          </div>
-        </section>
-
-        <footer className="mt-6 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-          <Disclaimer className="" />
-          <Link href={`/s/${d.slug}/standee`} className="rounded bg-emerald-500 px-4 py-2 font-black uppercase text-slate-900 hover:bg-emerald-400">
-            QR standee →
-          </Link>
-        </footer>
-      </main>
-    </div>
+      <section className="mt-5 rounded-xl border-2 border-slate-700 bg-slate-800 p-6">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-2xl font-black uppercase tracking-tight text-white">Medicine Stock</h2>
+          <span className={`rounded px-3 py-1 text-xs font-black uppercase ${d.fresh ? "bg-emerald-400 text-slate-900" : "bg-amber-400 text-slate-900"}`}>
+            {d.stockLabel}
+          </span>
+        </div>
+        <StockTable
+          items={d.stockItems}
+          isHospital={d.isHospital}
+          theme={{
+            wrap: "overflow-x-auto text-slate-200",
+            thead: "border-b-2 border-slate-600 text-xs uppercase text-emerald-400",
+            th: "py-3 pr-4 font-black",
+            trBase: "border-b border-slate-700",
+            trAlt: "border-b border-slate-700",
+            td: "py-3 pr-4",
+            empty: "py-8 text-center text-slate-500",
+            searchInput:
+              "mb-4 w-full rounded border-2 border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white placeholder-slate-500 outline-none focus:border-emerald-400 sm:max-w-xs",
+          }}
+        />
+      </section>
+    </>
   );
-
-  function BoldCard({ title, rows }: { title: string; rows: [string, string][] }) {
-    return (
-      <div className="rounded-xl border-2 border-slate-700 bg-slate-800 p-6">
-        <h2 className="mb-3 text-sm font-black uppercase tracking-wider text-emerald-400">{title}</h2>
-        <dl className="space-y-2 text-sm">
-          {rows.map(([k, v]) => (
-            <div key={k} className="flex justify-between gap-4">
-              <dt className="text-slate-400">{k}</dt>
-              <dd className="text-right font-bold text-white">{v}</dd>
-            </div>
-          ))}
-        </dl>
-      </div>
-    );
-  }
 }
 
 /* -------------------------------------------------------------------------- */
@@ -445,78 +277,138 @@ function Bold(d: TemplateData) {
 
 function Clinical(d: TemplateData) {
   return (
-    <div className="min-h-screen bg-sky-50">
-      <div className="h-2 bg-blue-700" />
-      <main className="mx-auto max-w-4xl px-6 py-8">
-        <header className="border border-blue-200 bg-white p-6">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-wide text-blue-700">
-                {kind(d.isHospital)} · UP FSDA Public Disclosure
-              </p>
-              <h1 className="mt-1 text-2xl font-bold text-slate-900">{d.name}</h1>
-              <p className="mt-2 max-w-xl text-sm text-slate-600">{d.address}</p>
-              {d.phone && <p className="mt-1 text-sm text-slate-500">Phone: {d.phone}</p>}
-            </div>
-            {d.photoSrc && (
-              <Photo src={d.photoSrc} alt={`Pharmacist ${d.pharmacistName}`} className="h-24 w-24 border border-blue-200 object-cover" />
-            )}
+    <>
+      <header className="border border-blue-200 border-t-4 border-t-blue-700 bg-white p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wide text-blue-700">
+              {kind(d.isHospital)} · UP FSDA Public Disclosure
+            </p>
+            <h1 className="mt-1 text-2xl font-bold text-slate-900">{d.name}</h1>
+            <p className="mt-2 max-w-xl text-sm text-slate-600">{d.address}</p>
+            {d.phone && <p className="mt-1 text-sm text-slate-500">Phone: {d.phone}</p>}
           </div>
-        </header>
+          {d.photoSrc && (
+            <Photo src={d.photoSrc} alt={`Pharmacist ${d.pharmacistName}`} className="h-24 w-24 border border-blue-200 object-cover" />
+          )}
+        </div>
+      </header>
 
-        <section className="mt-4 grid gap-4 sm:grid-cols-2">
-          <ClinBlock title="Drug Licence" rows={[["Licence number(s)", d.licenceNumbers || "—"], ["Licence holder", d.licenceHolder || "—"]]} />
-          <ClinBlock title="Registered Pharmacist" rows={[["Name", d.pharmacistName || "—"], ["Registration no.", d.pharmacistReg || "—"]]} />
-        </section>
+      <section className="mt-4 grid gap-4 sm:grid-cols-2">
+        <ClinBlock title="Drug Licence" rows={[["Licence number(s)", d.licenceNumbers || "—"], ["Licence holder", d.licenceHolder || "—"]]} />
+        <ClinBlock title="Registered Pharmacist" rows={[["Name", d.pharmacistName || "—"], ["Registration no.", d.pharmacistReg || "—"]]} />
+      </section>
 
-        <section className="mt-4 border border-blue-200 bg-white">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-blue-200 bg-blue-700 px-4 py-2.5">
-            <h2 className="text-sm font-bold uppercase tracking-wide text-white">Medicine Stock Register</h2>
-            <span className={`px-2 py-0.5 text-xs font-bold ${d.fresh ? "bg-emerald-400 text-slate-900" : "bg-amber-300 text-slate-900"}`}>
-              {d.stockLabel}
-            </span>
-          </div>
-          <div className="p-4">
-            <StockTable
-              items={d.stockItems}
-              isHospital={d.isHospital}
-              theme={{
-                wrap: "overflow-x-auto border border-blue-100",
-                thead: "bg-blue-100 text-xs uppercase text-blue-900",
-                th: "border border-blue-100 px-3 py-2",
-                tr: (i) => (i % 2 ? "bg-sky-50" : "bg-white"),
-                td: "border border-blue-100 px-3 py-2",
-                empty: "py-6 text-center text-slate-400",
-              }}
-            />
-          </div>
-        </section>
+      <section className="mt-4 border border-blue-200 bg-white">
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-blue-700 px-4 py-2.5">
+          <h2 className="text-sm font-bold uppercase tracking-wide text-white">Medicine Stock Register</h2>
+          <span className={`px-2 py-0.5 text-xs font-bold ${d.fresh ? "bg-emerald-400 text-slate-900" : "bg-amber-300 text-slate-900"}`}>
+            {d.stockLabel}
+          </span>
+        </div>
+        <div className="p-4">
+          <StockTable
+            items={d.stockItems}
+            isHospital={d.isHospital}
+            theme={{
+              wrap: "overflow-x-auto border border-blue-100",
+              thead: "bg-blue-100 text-xs uppercase text-blue-900",
+              th: "border border-blue-100 px-3 py-2",
+              trBase: "bg-white",
+              trAlt: "bg-sky-50",
+              td: "border border-blue-100 px-3 py-2",
+              empty: "py-6 text-center text-slate-400",
+              searchInput:
+                "mb-4 w-full rounded border border-blue-200 px-3 py-2 text-sm outline-none focus:border-blue-500 sm:max-w-xs",
+            }}
+          />
+        </div>
+      </section>
+    </>
+  );
+}
 
-        <footer className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-          <Disclaimer className="" />
-          <Link href={`/s/${d.slug}/standee`} className="font-semibold text-blue-700 hover:underline">
-            Counter QR standee →
-          </Link>
-        </footer>
-      </main>
+/* -------------------------------------------------------------------------- */
+/* Small shared bits                                                          */
+/* -------------------------------------------------------------------------- */
+
+const SEARCH_LIGHT =
+  "mb-4 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-500 sm:max-w-xs";
+
+const freshBadge = (fresh: boolean) =>
+  `rounded-full px-3 py-1 text-xs font-semibold ${fresh ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`;
+
+function KV({ k, v }: { k: string; v: string }) {
+  return (
+    <div className="flex justify-between gap-4">
+      <dt className="text-slate-500">{k}</dt>
+      <dd className="text-right font-medium">{v}</dd>
     </div>
   );
+}
 
-  function ClinBlock({ title, rows }: { title: string; rows: [string, string][] }) {
-    return (
-      <div className="border border-blue-200 bg-white">
-        <h2 className="border-b border-blue-200 bg-blue-50 px-4 py-2 text-xs font-bold uppercase tracking-wide text-blue-800">{title}</h2>
-        <dl className="space-y-1 px-4 py-3 text-sm">
-          {rows.map(([k, v]) => (
-            <div key={k} className="flex justify-between gap-4">
-              <dt className="text-slate-500">{k}</dt>
-              <dd className="text-right font-semibold text-slate-800">{v}</dd>
-            </div>
-          ))}
-        </dl>
-      </div>
-    );
-  }
+function ModCard({ title, rows }: { title: string; rows: [string, string][] }) {
+  return (
+    <div className="rounded-2xl bg-white p-6 shadow-sm">
+      <h2 className="mb-3 text-base font-bold text-emerald-700">{title}</h2>
+      <dl className="space-y-2 text-sm">
+        {rows.map(([k, v]) => (
+          <div key={k} className="flex justify-between gap-4">
+            <dt className="text-slate-400">{k}</dt>
+            <dd className="text-right font-semibold text-slate-700">{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
+function MinBlock({ title, rows }: { title: string; rows: [string, string][] }) {
+  return (
+    <div>
+      <h2 className="mb-4 text-sm font-medium uppercase tracking-[0.2em] text-slate-400">{title}</h2>
+      <dl className="space-y-3 text-sm">
+        {rows.map(([k, v]) => (
+          <div key={k}>
+            <dt className="text-xs text-slate-400">{k}</dt>
+            <dd className="mt-0.5 text-slate-800">{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
+function BoldCard({ title, rows }: { title: string; rows: [string, string][] }) {
+  return (
+    <div className="rounded-xl border-2 border-slate-700 bg-slate-800 p-6">
+      <h2 className="mb-3 text-sm font-black uppercase tracking-wider text-emerald-400">{title}</h2>
+      <dl className="space-y-2 text-sm">
+        {rows.map(([k, v]) => (
+          <div key={k} className="flex justify-between gap-4">
+            <dt className="text-slate-400">{k}</dt>
+            <dd className="text-right font-bold text-white">{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
+function ClinBlock({ title, rows }: { title: string; rows: [string, string][] }) {
+  return (
+    <div className="border border-blue-200 bg-white">
+      <h2 className="border-b border-blue-200 bg-blue-50 px-4 py-2 text-xs font-bold uppercase tracking-wide text-blue-800">{title}</h2>
+      <dl className="space-y-1 px-4 py-3 text-sm">
+        {rows.map(([k, v]) => (
+          <div key={k} className="flex justify-between gap-4">
+            <dt className="text-slate-500">{k}</dt>
+            <dd className="text-right font-semibold text-slate-800">{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
 }
 
 /* -------------------------------------------------------------------------- */

@@ -2,6 +2,8 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { daysSince, stockIsFresh } from "@/lib/compliance";
 import { pharmacistPhotoSrc } from "@/lib/photo";
+import { SiteHeader } from "@/components/SiteHeader";
+import { SiteFooter } from "@/components/SiteFooter";
 import {
   renderTemplate,
   isTemplateKey,
@@ -71,5 +73,11 @@ export default async function StorePublicPage({
       : "Stock not yet added",
   };
 
-  return renderTemplate(template, data);
+  return (
+    <div className="min-h-screen bg-slate-50">
+      <SiteHeader />
+      <main className="mx-auto max-w-6xl px-6 py-10">{renderTemplate(template, data)}</main>
+      <SiteFooter standeeSlug={store.slug} />
+    </div>
+  );
 }
