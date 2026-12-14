@@ -13,11 +13,11 @@ export const metadata: Metadata = {
 const DEMO_SLUG = "sunrise-medical";
 
 const TEMPLATES: { key: string; label: string; description: string }[] = [
-  { key: "classic", label: "Classic", description: "Clean white cards with emerald accents — the safe, professional default." },
-  { key: "modern", label: "Modern", description: "Gradient header and soft rounded cards for a friendly, current look." },
-  { key: "minimal", label: "Minimal", description: "Lots of whitespace and thin dividers — understated and typographic." },
-  { key: "bold", label: "Bold", description: "Dark, high-contrast header band and large type that stands out." },
-  { key: "clinical", label: "Clinical", description: "A blue medical/form style with a dense, striped stock register." },
+  { key: "classic", label: "Classic", description: "Business homepage: hero, a row of trust tiles, then licence & stock." },
+  { key: "modern", label: "Modern", description: "Gradient hero with a rotating highlights carousel and card stock list." },
+  { key: "minimal", label: "Minimal", description: "One narrow column, no boxes or images — pure typography." },
+  { key: "bold", label: "Bold", description: "Full-bleed photo cover with a two-column stock + sidebar layout." },
+  { key: "clinical", label: "Clinical", description: "Official FSDA form look: bordered header grid and a dense register." },
 ];
 
 export default function TemplatesGalleryPage() {
