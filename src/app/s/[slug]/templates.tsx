@@ -5,16 +5,9 @@ import { Icon, type IconName } from "./icons";
 export type { StockRow } from "./StockTable";
 
 /** Data every template receives — mapped from the Prisma store in page.tsx.
- * Templates render only the page BODY; the shared SiteHeader/SiteFooter and the
- * max-w-6xl container are provided by page.tsx.
- *
- * The five templates are intentionally DIFFERENT layouts, not just re-skins:
- *   classic  — homepage with an icon feature strip + two info cards
- *   modern   — hero + auto-rotating highlight carousel
- *   minimal  — single narrow editorial column, no boxes, no media
- *   bold     — full-bleed photo cover + two-column (stock | sidebar) layout
- *   clinical — official government-style form with a bordered register
- */
+ * Templates render the FULL page body as a real pharmacy website (their own
+ * full-bleed section bands with inner max-w-6xl content). The shared
+ * SiteHeader/SiteFooter come from page.tsx. */
 export type TemplateData = {
   name: string;
   slug: string;
@@ -34,11 +27,11 @@ export type TemplateData = {
 export type TemplateKey = "classic" | "modern" | "minimal" | "bold" | "clinical";
 
 export const TEMPLATES: { key: TemplateKey; label: string; description: string }[] = [
-  { key: "classic", label: "Classic", description: "Business homepage: hero, a row of trust tiles, then licence & stock." },
+  { key: "classic", label: "Classic", description: "Trustworthy local-pharmacy website: hero, highlights, about, stock, visit-us." },
   { key: "modern", label: "Modern", description: "Gradient hero with a rotating highlights carousel and card stock list." },
   { key: "minimal", label: "Minimal", description: "One narrow column, no boxes or images — pure typography." },
   { key: "bold", label: "Bold", description: "Full-bleed photo cover with a two-column stock + sidebar layout." },
-  { key: "clinical", label: "Clinical", description: "Official FSDA form look: bordered header grid and a dense register." },
+  { key: "clinical", label: "Clinical", description: "Blue medical look with a dense stock register." },
 ];
 
 export const TEMPLATE_KEYS = TEMPLATES.map((t) => t.key);
@@ -57,93 +50,165 @@ function Photo({ src, alt, className }: { src: string; alt: string; className: s
 }
 
 const kind = (isHospital: boolean) => (isHospital ? "Hospital Pharmacy" : "Retail Pharmacy");
+const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, "")}`;
+
 const SEARCH_LIGHT =
   "mb-4 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-500 sm:max-w-xs";
 
 const freshBadge = (fresh: boolean) =>
   `rounded-full px-3 py-1 text-xs font-semibold ${fresh ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`;
 
+/** Temporary wrapper for templates not yet rebuilt into full websites. */
+function LegacyShell({ children }: { children: React.ReactNode }) {
+  return <div className="mx-auto max-w-6xl px-6 py-10">{children}</div>;
+}
+
 /* ========================================================================== */
-/* 1. CLASSIC — business homepage: hero + icon trust strip + two info cards   */
+/* 1. CLASSIC — a complete, trustworthy local-pharmacy website                */
 /* ========================================================================== */
 
 function Classic(d: TemplateData) {
-  const tiles: { icon: IconName; label: string; sub: string }[] = [
-    { icon: "shield", label: "FSDA-compliant", sub: "Licence publicly disclosed" },
-    { icon: "badge", label: "Registered pharmacist", sub: d.pharmacistName || "On record" },
-    { icon: "clipboard", label: `${d.stockItems.length} medicines`, sub: "Live stock register" },
-    { icon: d.fresh ? "clock" : "doc", label: d.fresh ? "Updated weekly" : "Stock register", sub: d.fresh ? "Fresh stock data" : "See below" },
+  const features: { icon: IconName; title: string; body: string }[] = [
+    { icon: "shield", title: "Licensed & FSDA-compliant", body: "Valid UP drug licence, published here for public verification." },
+    { icon: "badge", title: "Registered pharmacist", body: d.pharmacistName ? `${d.pharmacistName} on duty for dispensing.` : "A registered pharmacist on duty." },
+    { icon: "pill", title: "Genuine medicines", body: "Stocked from trusted, well-known manufacturers." },
+    { icon: "clipboard", title: "Transparent stock", body: `${d.stockItems.length} medicines listed with live pricing.` },
   ];
+
   return (
     <>
-      <header className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-        <div className="flex flex-col gap-6 p-7 sm:flex-row sm:items-center sm:justify-between sm:p-9">
-          <div className="max-w-xl">
-            <p className="text-xs font-semibold uppercase tracking-wide text-emerald-600">
-              {kind(d.isHospital)} • UP FSDA Disclosure
+      {/* ---- HERO ---- */}
+      <section className="border-b border-slate-100 bg-gradient-to-b from-emerald-50/70 to-white">
+        <div className="mx-auto grid max-w-6xl items-center gap-12 px-6 py-14 lg:grid-cols-2 lg:py-20">
+          <div>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700">
+              <Icon name="shield" className="h-3.5 w-3.5" /> UP FSDA-Verified {kind(d.isHospital)}
+            </span>
+            <h1 className="mt-5 text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl">{d.name}</h1>
+            <p className="mt-5 max-w-xl text-lg text-slate-600">
+              Your trusted neighbourhood pharmacy — genuine medicines, a registered
+              pharmacist on duty, and a fully FSDA-compliant stock register you can
+              check any time.
             </p>
-            <h1 className="mt-2 text-3xl font-bold text-slate-900 sm:text-4xl">{d.name}</h1>
-            <p className="mt-3 flex items-start gap-2 text-slate-600">
-              <Icon name="pin" className="mt-0.5 h-5 w-5 shrink-0 text-slate-400" />
+            <p className="mt-5 flex items-start gap-2 text-slate-600">
+              <Icon name="pin" className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
               {d.address}
             </p>
-            {d.phone && (
-              <p className="mt-1 flex items-center gap-2 text-sm text-slate-500">
-                <Icon name="phone" className="h-4 w-4 text-slate-400" />
-                {d.phone}
-              </p>
-            )}
-          </div>
-          {d.photoSrc ? (
-            <Photo src={d.photoSrc} alt={`Pharmacist ${d.pharmacistName}`} className="h-36 w-36 shrink-0 rounded-2xl object-cover ring-1 ring-slate-200" />
-          ) : (
-            <div className="flex h-36 w-36 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-500">
-              <Icon name="cross" className="h-16 w-16" />
+            <div className="mt-8 flex flex-wrap items-center gap-3">
+              <a href="#stock" className="rounded-lg bg-emerald-600 px-5 py-3 font-semibold text-white hover:bg-emerald-700">
+                Browse our stock
+              </a>
+              {d.phone && (
+                <a href={telHref(d.phone)} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-5 py-3 font-semibold text-slate-700 hover:bg-slate-100">
+                  <Icon name="phone" className="h-4 w-4" /> {d.phone}
+                </a>
+              )}
             </div>
-          )}
-        </div>
-      </header>
-
-      {/* icon trust strip — the "gallery" that suits a clean homepage */}
-      <section className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {tiles.map((t) => (
-          <div key={t.label} className="rounded-xl border border-slate-200 bg-white p-4">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
-              <Icon name={t.icon} className="h-5 w-5" />
-            </div>
-            <p className="mt-3 text-sm font-semibold text-slate-800">{t.label}</p>
-            <p className="truncate text-xs text-slate-500">{t.sub}</p>
           </div>
-        ))}
-      </section>
 
-      <section className="mt-6 grid gap-6 sm:grid-cols-2">
-        <div className="rounded-2xl border border-slate-200 bg-white p-6">
-          <h2 className="mb-3 text-lg font-semibold">Drug Licence</h2>
-          <dl className="space-y-1 text-sm">
-            <KV k="Licence number(s)" v={d.licenceNumbers || "—"} />
-            <KV k="Licence holder" v={d.licenceHolder || "—"} />
-          </dl>
-        </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-6">
-          <h2 className="mb-3 text-lg font-semibold">Registered Pharmacist</h2>
-          <dl className="space-y-1 text-sm">
-            <KV k="Name" v={d.pharmacistName || "—"} />
-            <KV k="Registration no." v={d.pharmacistReg || "—"} />
-          </dl>
+          {/* right visual card */}
+          <div className="relative">
+            <div className="pointer-events-none absolute -inset-4 rounded-3xl bg-emerald-200/30 blur-2xl" />
+            <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
+              {d.photoSrc ? (
+                <Photo src={d.photoSrc} alt={d.name} className="h-52 w-full object-cover" />
+              ) : (
+                <div className="flex h-52 w-full items-center justify-center bg-gradient-to-br from-emerald-500 to-teal-500 text-white">
+                  <Icon name="cross" className="h-24 w-24 opacity-90" />
+                </div>
+              )}
+              <div className="space-y-2.5 p-6">
+                {([
+                  ["Drug licence", d.licenceNumbers || "On record"],
+                  ["Pharmacist", d.pharmacistName || "On record"],
+                  ["Stock updated", d.fresh ? "Recently" : "See register"],
+                ] as [string, string][]).map(([k, v]) => (
+                  <div key={k} className="flex items-center justify-between gap-4 rounded-lg bg-slate-50 px-3 py-2 text-sm">
+                    <span className="text-slate-500">{k}</span>
+                    <span className="truncate text-right font-semibold text-slate-800">{v}</span>
+                  </div>
+                ))}
+                <div className="flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700">
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-600 text-xs text-white">✓</span>
+                  All FSDA requirements met
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
-      <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-6">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold">Medicine Stock</h2>
+      {/* ---- HIGHLIGHTS ---- */}
+      <section className="mx-auto max-w-6xl px-6 py-14">
+        <h2 className="text-center text-2xl font-bold text-slate-900">Why patients trust us</h2>
+        <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          {features.map((f) => (
+            <div key={f.title} className="rounded-2xl border border-slate-200 bg-white p-6 text-center">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+                <Icon name={f.icon} className="h-6 w-6" />
+              </div>
+              <h3 className="mt-4 font-semibold text-slate-800">{f.title}</h3>
+              <p className="mt-1.5 text-sm text-slate-500">{f.body}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* ---- ABOUT / LICENSING ---- */}
+      <section className="border-y border-slate-100 bg-slate-50">
+        <div className="mx-auto grid max-w-6xl items-start gap-10 px-6 py-14 lg:grid-cols-2">
+          <div>
+            <span className="text-xs font-semibold uppercase tracking-wide text-emerald-600">About this pharmacy</span>
+            <h2 className="mt-2 text-2xl font-bold text-slate-900">Licensed, and accountable to you</h2>
+            <p className="mt-4 max-w-md text-slate-600">
+              We operate under valid Uttar Pradesh FSDA drug licences, with a
+              registered pharmacist responsible for every prescription we dispense.
+              The details below are published for anyone to verify — exactly as the
+              FSDA requires.
+            </p>
+            <a href="#stock" className="mt-6 inline-flex items-center gap-1.5 font-semibold text-emerald-700 hover:underline">
+              See what&apos;s in stock <span aria-hidden>→</span>
+            </a>
+          </div>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <ClassicInfo title="Drug Licence" icon="doc" rows={[["Licence number(s)", d.licenceNumbers || "—"], ["Licence holder", d.licenceHolder || "—"]]} />
+            <ClassicInfo title="Registered Pharmacist" icon="badge" rows={[["Name", d.pharmacistName || "—"], ["Registration no.", d.pharmacistReg || "—"]]} />
+          </div>
+        </div>
+      </section>
+
+      {/* ---- STOCK ---- */}
+      <section id="stock" className="mx-auto max-w-6xl scroll-mt-20 px-6 py-14">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="text-2xl font-bold text-slate-900">Our medicine stock</h2>
+            <p className="mt-2 max-w-xl text-slate-600">
+              Search our regularly-updated register for availability, brand and pricing.
+            </p>
+          </div>
           <span className={freshBadge(d.fresh)}>{d.stockLabel}</span>
         </div>
-        <StockTable
-          items={d.stockItems}
-          isHospital={d.isHospital}
-          theme={classicStock}
-        />
+        <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6">
+          <StockTable items={d.stockItems} isHospital={d.isHospital} theme={classicStock} />
+        </div>
+      </section>
+
+      {/* ---- VISIT US ---- */}
+      <section className="bg-emerald-600 text-white">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-6 px-6 py-12">
+          <div>
+            <h2 className="text-2xl font-bold">Visit us at the counter</h2>
+            <p className="mt-2 flex items-start gap-2 text-emerald-50">
+              <Icon name="pin" className="mt-0.5 h-5 w-5 shrink-0" /> {d.address}
+            </p>
+            <p className="mt-1 text-sm text-emerald-100">Scan the QR standee at our billing counter to open this page.</p>
+          </div>
+          {d.phone && (
+            <a href={telHref(d.phone)} className="inline-flex items-center gap-2 rounded-lg bg-white px-5 py-3 font-semibold text-emerald-700 hover:bg-emerald-50">
+              <Icon name="phone" className="h-4 w-4" /> Call {d.phone}
+            </a>
+          )}
+        </div>
       </section>
     </>
   );
@@ -160,8 +225,27 @@ const classicStock: StockTheme = {
   searchInput: SEARCH_LIGHT,
 };
 
+function ClassicInfo({ title, icon, rows }: { title: string; icon: IconName; rows: [string, string][] }) {
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-white p-6">
+      <div className="mb-3 flex items-center gap-2">
+        <Icon name={icon} className="h-5 w-5 text-emerald-600" />
+        <h3 className="font-semibold text-slate-800">{title}</h3>
+      </div>
+      <dl className="space-y-1 text-sm">
+        {rows.map(([k, v]) => (
+          <div key={k} className="flex justify-between gap-4">
+            <dt className="text-slate-500">{k}</dt>
+            <dd className="text-right font-medium text-slate-800">{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
 /* ========================================================================== */
-/* 2. MODERN — gradient hero + auto-rotating highlights carousel              */
+/* 2. MODERN  (to be rebuilt into a full website next)                        */
 /* ========================================================================== */
 
 function Modern(d: TemplateData) {
@@ -172,13 +256,11 @@ function Modern(d: TemplateData) {
     { icon: "qr", title: "Verify at the Counter", text: "A QR standee at the billing counter links straight to this page." },
   ];
   return (
-    <>
+    <LegacyShell>
       <header className="overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-600 to-teal-500 p-8 text-white shadow-lg sm:p-10">
         <div className="flex flex-wrap items-center justify-between gap-6">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-widest text-emerald-100">
-              {kind(d.isHospital)} • UP FSDA Disclosure
-            </p>
+            <p className="text-xs font-semibold uppercase tracking-widest text-emerald-100">{kind(d.isHospital)} • UP FSDA Disclosure</p>
             <h1 className="mt-2 text-4xl font-extrabold tracking-tight sm:text-5xl">{d.name}</h1>
             <p className="mt-3 max-w-xl text-emerald-50">{d.address}</p>
             {d.phone && <p className="mt-1 text-sm text-emerald-100">Phone: {d.phone}</p>}
@@ -193,7 +275,6 @@ function Modern(d: TemplateData) {
         </div>
       </header>
 
-      {/* rotating highlights — the carousel that suits a modern landing page */}
       <section className="mt-6">
         <Carousel slides={slides} />
       </section>
@@ -203,7 +284,7 @@ function Modern(d: TemplateData) {
         <ModCard title="Registered Pharmacist" rows={[["Name", d.pharmacistName || "—"], ["Registration no.", d.pharmacistReg || "—"]]} />
       </section>
 
-      <section className="mt-6 rounded-3xl bg-white p-6 shadow-sm">
+      <section className="mt-6 rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-100">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-xl font-bold text-slate-800">Medicine Stock</h2>
           <span className={freshBadge(d.fresh)}>{d.stockLabel}</span>
@@ -219,101 +300,86 @@ function Modern(d: TemplateData) {
             trAlt: "bg-slate-50/60",
             td: "px-4 py-3",
             empty: "py-8 text-center text-slate-400",
-            searchInput:
-              "mb-4 w-full rounded-full border border-slate-200 px-4 py-2 text-sm outline-none focus:border-emerald-500 sm:max-w-sm",
+            searchInput: "mb-4 w-full rounded-full border border-slate-200 px-4 py-2 text-sm outline-none focus:border-emerald-500 sm:max-w-sm",
           }}
         />
       </section>
-    </>
+    </LegacyShell>
   );
 }
 
 /* ========================================================================== */
-/* 3. MINIMAL — single narrow editorial column, no boxes, no media            */
+/* 3. MINIMAL  (to be rebuilt)                                                 */
 /* ========================================================================== */
 
 function Minimal(d: TemplateData) {
   return (
-    <div className="mx-auto max-w-2xl">
-      <header className="border-b border-slate-200 pb-8">
-        <p className="text-[11px] font-medium uppercase tracking-[0.25em] text-slate-400">
-          {kind(d.isHospital)} — UP FSDA Disclosure
-        </p>
-        <h1 className="mt-4 text-4xl font-light tracking-tight text-slate-900">{d.name}</h1>
-        <p className="mt-3 text-sm text-slate-500">{d.address}</p>
-        {d.phone && <p className="mt-0.5 text-sm text-slate-400">{d.phone}</p>}
-      </header>
-
-      <section className="space-y-8 py-10">
-        <MinRow label="Drug licence number(s)" value={d.licenceNumbers || "—"} />
-        <MinRow label="Licence holder" value={d.licenceHolder || "—"} />
-        <MinRow label="Registered pharmacist" value={d.pharmacistName || "—"} />
-        <MinRow label="Pharmacist registration no." value={d.pharmacistReg || "—"} />
-      </section>
-
-      <section className="border-t border-slate-200 pt-8">
-        <div className="mb-5 flex items-baseline justify-between">
-          <h2 className="text-sm font-medium uppercase tracking-[0.25em] text-slate-400">Medicine Stock</h2>
-          <span className={`text-xs ${d.fresh ? "text-emerald-600" : "text-amber-600"}`}>{d.stockLabel}</span>
-        </div>
-        <StockTable
-          items={d.stockItems}
-          isHospital={d.isHospital}
-          theme={{
-            wrap: "overflow-x-auto",
-            thead: "text-[11px] uppercase tracking-wider text-slate-300",
-            th: "py-2 pr-4 font-medium",
-            trBase: "border-t border-slate-100",
-            trAlt: "border-t border-slate-100",
-            td: "py-3 pr-4 text-slate-600",
-            empty: "py-8 text-center text-slate-300",
-            searchInput:
-              "mb-5 w-full border-0 border-b border-slate-200 bg-transparent px-0 py-2 text-sm outline-none focus:border-slate-800 sm:max-w-xs",
-          }}
-        />
-      </section>
-    </div>
+    <LegacyShell>
+      <div className="mx-auto max-w-2xl">
+        <header className="border-b border-slate-200 pb-8">
+          <p className="text-[11px] font-medium uppercase tracking-[0.25em] text-slate-400">{kind(d.isHospital)} — UP FSDA Disclosure</p>
+          <h1 className="mt-4 text-4xl font-light tracking-tight text-slate-900">{d.name}</h1>
+          <p className="mt-3 text-sm text-slate-500">{d.address}</p>
+          {d.phone && <p className="mt-0.5 text-sm text-slate-400">{d.phone}</p>}
+        </header>
+        <section className="space-y-8 py-10">
+          <MinRow label="Drug licence number(s)" value={d.licenceNumbers || "—"} />
+          <MinRow label="Licence holder" value={d.licenceHolder || "—"} />
+          <MinRow label="Registered pharmacist" value={d.pharmacistName || "—"} />
+          <MinRow label="Pharmacist registration no." value={d.pharmacistReg || "—"} />
+        </section>
+        <section className="border-t border-slate-200 pt-8">
+          <div className="mb-5 flex items-baseline justify-between">
+            <h2 className="text-sm font-medium uppercase tracking-[0.25em] text-slate-400">Medicine Stock</h2>
+            <span className={`text-xs ${d.fresh ? "text-emerald-600" : "text-amber-600"}`}>{d.stockLabel}</span>
+          </div>
+          <StockTable
+            items={d.stockItems}
+            isHospital={d.isHospital}
+            theme={{
+              wrap: "overflow-x-auto",
+              thead: "text-[11px] uppercase tracking-wider text-slate-300",
+              th: "py-2 pr-4 font-medium",
+              trBase: "border-t border-slate-100",
+              trAlt: "border-t border-slate-100",
+              td: "py-3 pr-4 text-slate-600",
+              empty: "py-8 text-center text-slate-300",
+              searchInput: "mb-5 w-full border-0 border-b border-slate-200 bg-transparent px-0 py-2 text-sm outline-none focus:border-slate-800 sm:max-w-xs",
+            }}
+          />
+        </section>
+      </div>
+    </LegacyShell>
   );
 }
 
 /* ========================================================================== */
-/* 4. BOLD — full-bleed photo cover + two-column (stock | sidebar) layout     */
+/* 4. BOLD  (to be rebuilt)                                                    */
 /* ========================================================================== */
 
 function Bold(d: TemplateData) {
   return (
-    <>
-      {/* full-bleed cover; the single photo becomes a dramatic background */}
+    <LegacyShell>
       <header className="relative overflow-hidden rounded-3xl bg-slate-900 text-white">
-        {d.photoSrc && (
-          <Photo src={d.photoSrc} alt="" className="absolute inset-0 h-full w-full object-cover opacity-40" />
-        )}
+        {d.photoSrc && <Photo src={d.photoSrc} alt="" className="absolute inset-0 h-full w-full object-cover opacity-40" />}
         <div className="absolute inset-0 bg-gradient-to-t from-slate-900 via-slate-900/70 to-emerald-900/30" />
         <div className="relative p-8 sm:p-12">
-          <span className="inline-block rounded bg-emerald-400 px-2 py-1 text-xs font-black uppercase tracking-wider text-slate-900">
-            {kind(d.isHospital)} • UP FSDA
-          </span>
+          <span className="inline-block rounded bg-emerald-400 px-2 py-1 text-xs font-black uppercase tracking-wider text-slate-900">{kind(d.isHospital)} • UP FSDA</span>
           <h1 className="mt-5 text-5xl font-black leading-none tracking-tight sm:text-6xl">{d.name}</h1>
           <p className="mt-4 max-w-xl font-medium text-slate-200">{d.address}</p>
           {d.phone && <p className="mt-1 font-semibold text-emerald-300">☎ {d.phone}</p>}
         </div>
       </header>
-
-      {/* bold icon tiles */}
       <section className="mt-5 grid grid-cols-3 gap-4">
         <BoldTile icon="shield" label="FSDA-compliant" />
         <BoldTile icon="pill" label={`${d.stockItems.length} medicines`} />
         <BoldTile icon={d.fresh ? "clock" : "clipboard"} label={d.fresh ? "Updated weekly" : "Live register"} />
       </section>
-
-      {/* two-column: stock takes the stage, licence/pharmacist in a sidebar */}
       <div className="mt-5 grid gap-5 lg:grid-cols-3">
         <section className="rounded-2xl border-2 border-slate-700 bg-slate-800 p-6 lg:col-span-2">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-2xl font-black uppercase tracking-tight text-white">Medicine Stock</h2>
-            <span className={`rounded px-3 py-1 text-xs font-black uppercase ${d.fresh ? "bg-emerald-400 text-slate-900" : "bg-amber-400 text-slate-900"}`}>
-              {d.stockLabel}
-            </span>
+            <span className={`rounded px-3 py-1 text-xs font-black uppercase ${d.fresh ? "bg-emerald-400 text-slate-900" : "bg-amber-400 text-slate-900"}`}>{d.stockLabel}</span>
           </div>
           <StockTable
             items={d.stockItems}
@@ -326,12 +392,10 @@ function Bold(d: TemplateData) {
               trAlt: "border-b border-slate-700",
               td: "py-3 pr-4",
               empty: "py-8 text-center text-slate-500",
-              searchInput:
-                "mb-4 w-full rounded border-2 border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white placeholder-slate-500 outline-none focus:border-emerald-400 sm:max-w-xs",
+              searchInput: "mb-4 w-full rounded border-2 border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white placeholder-slate-500 outline-none focus:border-emerald-400 sm:max-w-xs",
             }}
           />
         </section>
-
         <aside className="space-y-5">
           <BoldCard title="Drug Licence" rows={[["Licence number(s)", d.licenceNumbers || "—"], ["Licence holder", d.licenceHolder || "—"]]} />
           <BoldCard title="Registered Pharmacist" rows={[["Name", d.pharmacistName || "—"], ["Registration no.", d.pharmacistReg || "—"]]} />
@@ -342,101 +406,65 @@ function Bold(d: TemplateData) {
           </div>
         </aside>
       </div>
-    </>
+    </LegacyShell>
   );
 }
 
 /* ========================================================================== */
-/* 5. CLINICAL — official FSDA form: bordered header grid + dense register    */
+/* 5. CLINICAL  (to be rebuilt — no longer a government form)                  */
 /* ========================================================================== */
 
 function Clinical(d: TemplateData) {
   return (
-    <>
-      <div className="border-2 border-blue-800 bg-white">
-        <div className="border-b-2 border-blue-800 bg-blue-800 px-4 py-2 text-center">
-          <h1 className="text-base font-bold uppercase tracking-wide text-white">
-            Form of Public Disclosure — {kind(d.isHospital)}
-          </h1>
-          <p className="text-[11px] text-blue-100">Government of Uttar Pradesh · Food Safety &amp; Drug Administration</p>
+    <LegacyShell>
+      <header className="border border-blue-200 border-t-4 border-t-blue-700 bg-white p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wide text-blue-700">{kind(d.isHospital)} · UP FSDA Public Disclosure</p>
+            <h1 className="mt-1 text-2xl font-bold text-slate-900">{d.name}</h1>
+            <p className="mt-2 max-w-xl text-sm text-slate-600">{d.address}</p>
+            {d.phone && <p className="mt-1 text-sm text-slate-500">Phone: {d.phone}</p>}
+          </div>
+          {d.photoSrc ? (
+            <Photo src={d.photoSrc} alt={`Pharmacist ${d.pharmacistName}`} className="h-24 w-24 border border-blue-200 object-cover" />
+          ) : (
+            <div className="flex h-24 w-24 items-center justify-center border border-blue-200 bg-blue-50 text-blue-400"><Icon name="badge" className="h-10 w-10" /></div>
+          )}
         </div>
-
-        {/* official form header grid */}
-        <table className="w-full border-collapse text-sm">
-          <tbody>
-            <tr>
-              <td rowSpan={3} className="w-28 border border-blue-200 p-2 text-center align-top">
-                {d.photoSrc ? (
-                  <Photo src={d.photoSrc} alt={`Pharmacist ${d.pharmacistName}`} className="mx-auto h-24 w-20 border border-blue-300 object-cover" />
-                ) : (
-                  <div className="mx-auto flex h-24 w-20 items-center justify-center border border-blue-300 bg-blue-50 text-blue-400">
-                    <Icon name="badge" className="h-10 w-10" />
-                  </div>
-                )}
-              </td>
-              <FormField label="Name of establishment" value={d.name} />
-            </tr>
-            <tr><FormField label="Address" value={d.address} /></tr>
-            <tr><FormField label="Contact" value={d.phone || "—"} /></tr>
-          </tbody>
-        </table>
-
-        {/* fielded licence + pharmacist blocks */}
-        <table className="w-full border-collapse border-t border-blue-200 text-sm">
-          <tbody>
-            <tr>
-              <FormField label="Drug licence number(s)" value={d.licenceNumbers || "—"} />
-              <FormField label="Licence holder" value={d.licenceHolder || "—"} />
-            </tr>
-            <tr>
-              <FormField label="Registered pharmacist" value={d.pharmacistName || "—"} />
-              <FormField label="Registration no." value={d.pharmacistReg || "—"} />
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <section className="mt-4 border-2 border-blue-800 bg-white">
-        <div className="flex flex-wrap items-center justify-between gap-2 bg-blue-800 px-4 py-2.5">
+      </header>
+      <section className="mt-4 grid gap-4 sm:grid-cols-2">
+        <ClinBlock title="Drug Licence" rows={[["Licence number(s)", d.licenceNumbers || "—"], ["Licence holder", d.licenceHolder || "—"]]} />
+        <ClinBlock title="Registered Pharmacist" rows={[["Name", d.pharmacistName || "—"], ["Registration no.", d.pharmacistReg || "—"]]} />
+      </section>
+      <section className="mt-4 border border-blue-200 bg-white">
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-blue-700 px-4 py-2.5">
           <h2 className="text-sm font-bold uppercase tracking-wide text-white">Medicine Stock Register</h2>
-          <span className={`px-2 py-0.5 text-xs font-bold ${d.fresh ? "bg-emerald-400 text-slate-900" : "bg-amber-300 text-slate-900"}`}>
-            {d.stockLabel}
-          </span>
+          <span className={`px-2 py-0.5 text-xs font-bold ${d.fresh ? "bg-emerald-400 text-slate-900" : "bg-amber-300 text-slate-900"}`}>{d.stockLabel}</span>
         </div>
         <div className="p-4">
           <StockTable
             items={d.stockItems}
             isHospital={d.isHospital}
             theme={{
-              wrap: "overflow-x-auto border border-blue-200",
+              wrap: "overflow-x-auto border border-blue-100",
               thead: "bg-blue-100 text-xs uppercase text-blue-900",
               th: "border border-blue-100 px-3 py-2",
               trBase: "bg-white",
               trAlt: "bg-sky-50",
               td: "border border-blue-100 px-3 py-2",
               empty: "py-6 text-center text-slate-400",
-              searchInput:
-                "mb-4 w-full rounded border border-blue-300 px-3 py-2 text-sm outline-none focus:border-blue-600 sm:max-w-xs",
+              searchInput: "mb-4 w-full rounded border border-blue-300 px-3 py-2 text-sm outline-none focus:border-blue-600 sm:max-w-xs",
             }}
           />
         </div>
       </section>
-    </>
+    </LegacyShell>
   );
 }
 
 /* -------------------------------------------------------------------------- */
-/* Small shared bits                                                          */
+/* Small shared bits (used by the not-yet-rebuilt templates)                  */
 /* -------------------------------------------------------------------------- */
-
-function KV({ k, v }: { k: string; v: string }) {
-  return (
-    <div className="flex justify-between gap-4">
-      <dt className="text-slate-500">{k}</dt>
-      <dd className="text-right font-medium">{v}</dd>
-    </div>
-  );
-}
 
 function MinRow({ label, value }: { label: string; value: string }) {
   return (
@@ -449,7 +477,7 @@ function MinRow({ label, value }: { label: string; value: string }) {
 
 function ModCard({ title, rows }: { title: string; rows: [string, string][] }) {
   return (
-    <div className="rounded-2xl bg-white p-6 shadow-sm">
+    <div className="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-100">
       <h2 className="mb-3 text-base font-bold text-emerald-700">{title}</h2>
       <dl className="space-y-2 text-sm">
         {rows.map(([k, v]) => (
@@ -488,12 +516,19 @@ function BoldCard({ title, rows }: { title: string; rows: [string, string][] }) 
   );
 }
 
-function FormField({ label, value }: { label: string; value: string }) {
+function ClinBlock({ title, rows }: { title: string; rows: [string, string][] }) {
   return (
-    <td className="border border-blue-200 p-2.5 align-top">
-      <span className="block text-[10px] font-semibold uppercase tracking-wide text-blue-700">{label}</span>
-      <span className="mt-0.5 block font-medium text-slate-800">{value}</span>
-    </td>
+    <div className="border border-blue-200 bg-white">
+      <h2 className="border-b border-blue-200 bg-blue-50 px-4 py-2 text-xs font-bold uppercase tracking-wide text-blue-800">{title}</h2>
+      <dl className="space-y-1 px-4 py-3 text-sm">
+        {rows.map(([k, v]) => (
+          <div key={k} className="flex justify-between gap-4">
+            <dt className="text-slate-500">{k}</dt>
+            <dd className="text-right font-semibold text-slate-800">{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
   );
 }
 

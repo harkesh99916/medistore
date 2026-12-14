@@ -74,9 +74,11 @@ export default async function StorePublicPage({
   };
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-white">
       <SiteHeader />
-      <main className="mx-auto max-w-6xl px-6 py-10">{renderTemplate(template, data)}</main>
+      {/* Each template manages its own section widths (full-bleed bands with
+          inner max-w-6xl content), so it reads like a real website. */}
+      <main>{renderTemplate(template, data)}</main>
       <SiteFooter standeeSlug={store.slug} />
     </div>
   );
