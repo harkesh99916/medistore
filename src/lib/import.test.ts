@@ -177,3 +177,59 @@ describe("parseTable — CSV", () => {
     assert.equal(rows.length, MAX_IMPORT_ROWS);
   });
 });
+
+describe("autoMap — real vendor export headers", () => {
+  test("Marg (Item Name / Company / Pack / Closing Qty / M.R.P)", () => {
+    const headers = ["Item Name", "Company", "Pack", "Batch No", "Closing Qty", "M.R.P", "Sale Rate"];
+    assert.equal(detectSource(headers), "Marg");
+    const map = autoMap(headers);
+    assert.equal(map.name, 0);
+    assert.equal(map.manufacturer, 1); // "Company", not the item name
+    assert.equal(map.unit, 2); // "Pack"
+    assert.equal(map.quantity, 4); // "Closing Qty"
+    assert.equal(map.mrp, 5); // "M.R.P", not "Sale Rate"
+  });
+
+  test("Tally (Particulars / Closing Qty / Closing Rate)", () => {
+    const headers = ["Particulars", "Closing Qty", "Closing Rate", "Closing Value"];
+    assert.equal(detectSource(headers), "Tally");
+    const map = autoMap(headers);
+    assert.equal(map.name, 0); // "Particulars"
+    assert.equal(map.quantity, 1); // "Closing Qty"
+    assert.equal(map.mrp, 2); // "Closing Rate"
+  });
+
+  test("Vyapar (Item Name / Sale Price / Purchase Price / Stock Quantity / MRP)", () => {
+    const headers = ["Item Name", "Sale Price", "Purchase Price", "Stock Quantity", "MRP"];
+    assert.equal(detectSource(headers), "Vyapar");
+    const map = autoMap(headers);
+    assert.equal(map.name, 0);
+    assert.equal(map.ptr, 2); // "Purchase Price"
+    assert.equal(map.quantity, 3); // "Stock Quantity"
+    assert.equal(map.mrp, 4); // "MRP", not "Sale Price"
+  });
+
+  test("our own template header (name,manufacturer,brand,generic,mrp,quantity,ptr,ptc)", () => {
+    const headers = ["name", "manufacturer", "brand", "generic", "mrp", "quantity", "ptr", "ptc"];
+    assert.equal(detectSource(headers), "Generic");
+    assert.deepEqual(autoMap(headers), {
+      name: 0,
+      manufacturer: 1,
+      brand: 2,
+      generic: 3,
+      mrp: 4,
+      quantity: 5,
+      ptr: 6,
+      ptc: 7,
+      unit: -1,
+    });
+  });
+
+  test("disambiguates 'Product Name' (name) from 'Company Name' (manufacturer)", () => {
+    const map = autoMap(["Product Name", "Company Name", "Qty", "MRP"]);
+    assert.equal(map.name, 0); // Product Name
+    assert.equal(map.manufacturer, 1); // Company Name
+    assert.equal(map.quantity, 2);
+    assert.equal(map.mrp, 3);
+  });
+});
