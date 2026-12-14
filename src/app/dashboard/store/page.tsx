@@ -12,11 +12,11 @@ const ERRORS: Record<string, string> = {
 };
 
 const TEMPLATES: { key: string; label: string; description: string }[] = [
-  { key: "classic", label: "Classic", description: "Clean white cards, emerald accents — the safe professional default." },
-  { key: "modern", label: "Modern", description: "Gradient header with soft rounded cards." },
-  { key: "minimal", label: "Minimal", description: "Lots of whitespace, thin dividers, understated." },
-  { key: "bold", label: "Bold", description: "Dark high-contrast header and large type." },
-  { key: "clinical", label: "Clinical", description: "Blue medical/form look with a striped table." },
+  { key: "classic", label: "Classic", description: "Trustworthy local-pharmacy site: hero, highlights, about, stock, visit-us." },
+  { key: "modern", label: "Modern", description: "Bold gradient landing page with a highlights carousel and big service cards." },
+  { key: "minimal", label: "Minimal", description: "Airy editorial site — centred, lots of whitespace, pure typography." },
+  { key: "bold", label: "Bold", description: "Dramatic dark brand site with a photo cover and a big stats band." },
+  { key: "clinical", label: "Clinical", description: "Clean blue healthcare site with patient-info cards and a tidy register." },
 ];
 
 export default async function StoreDetailsPage({
