@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { StockTableView } from "./StockTableView";
 
 export type StockRow = {
   id: string;
@@ -46,8 +47,6 @@ export function StockTable({
       )
     : items;
 
-  const cols = isHospital ? 7 : 5;
-
   return (
     <div>
       <input
@@ -58,51 +57,12 @@ export function StockTable({
         aria-label="Search stock"
         className={theme.searchInput}
       />
-      <div className={theme.wrap}>
-        <table className="w-full text-left text-sm">
-          <thead className={theme.thead}>
-            <tr>
-              <th className={theme.th}>Medicine</th>
-              <th className={theme.th}>Manufacturer</th>
-              <th className={theme.th}>Generic</th>
-              <th className={theme.th}>MRP (₹)</th>
-              {isHospital && <th className={theme.th}>PTR (₹)</th>}
-              {isHospital && <th className={theme.th}>PTC (₹)</th>}
-              <th className={theme.th}>In stock</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filtered.length === 0 ? (
-              <tr>
-                <td colSpan={cols} className={theme.empty}>
-                  {items.length === 0
-                    ? "No stock uploaded yet."
-                    : "No medicines match your search."}
-                </td>
-              </tr>
-            ) : (
-              filtered.map((item, i) => (
-                <tr key={item.id} className={i % 2 ? theme.trAlt : theme.trBase}>
-                  <td className={`${theme.td} font-medium`}>
-                    {item.name}
-                    {item.brand ? <span className="opacity-50"> · {item.brand}</span> : null}
-                  </td>
-                  <td className={`${theme.td} opacity-80`}>{item.manufacturer || "—"}</td>
-                  <td className={`${theme.td} opacity-80`}>{item.generic || "—"}</td>
-                  <td className={theme.td}>{item.mrp != null ? item.mrp.toFixed(2) : "—"}</td>
-                  {isHospital && (
-                    <td className={theme.td}>{item.ptr != null ? item.ptr.toFixed(2) : "—"}</td>
-                  )}
-                  {isHospital && (
-                    <td className={theme.td}>{item.ptc != null ? item.ptc.toFixed(2) : "—"}</td>
-                  )}
-                  <td className={theme.td}>{item.quantity != null ? item.quantity : "—"}</td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+      <StockTableView
+        items={filtered}
+        isHospital={isHospital}
+        theme={theme}
+        allItemsCount={items.length}
+      />
     </div>
   );
 }

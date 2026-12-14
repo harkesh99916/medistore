@@ -1,4 +1,5 @@
 import { StockTable, type StockRow, type StockTheme } from "./StockTable";
+import { StockTableView } from "./StockTableView";
 import { Carousel, type CarouselSlide } from "./Carousel";
 import { Icon, type IconName } from "./icons";
 
@@ -22,6 +23,9 @@ export type TemplateData = {
   stockItems: StockRow[];
   fresh: boolean;
   stockLabel: string;
+  /** Gallery-preview mode: render with no client components (no search box,
+   * static carousel) so the preview iframe does no React hydration. */
+  preview?: boolean;
 };
 
 export type TemplateKey = "classic" | "modern" | "minimal" | "bold" | "clinical";
@@ -54,6 +58,44 @@ const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, "")}`;
 
 const freshBadge = (fresh: boolean) =>
   `rounded-full px-3 py-1 text-xs font-semibold ${fresh ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`;
+
+/** Stock table: interactive (with search) on the real page, static in previews. */
+function StockList({ d, theme }: { d: TemplateData; theme: StockTheme }) {
+  return d.preview ? (
+    <StockTableView items={d.stockItems} isHospital={d.isHospital} theme={theme} />
+  ) : (
+    <StockTable items={d.stockItems} isHospital={d.isHospital} theme={theme} />
+  );
+}
+
+/** Non-interactive first-slide render of the Modern carousel, for previews. */
+function StaticCarousel({ slides }: { slides: CarouselSlide[] }) {
+  const s = slides[0];
+  if (!s) return null;
+  return (
+    <div className="relative overflow-hidden rounded-3xl bg-white p-8 shadow-sm ring-1 ring-slate-100">
+      <div className="flex items-center gap-5">
+        <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
+          <Icon name={s.icon} className="h-8 w-8" />
+        </div>
+        <div className="min-w-0">
+          <h3 className="text-xl font-bold text-slate-800">{s.title}</h3>
+          <p className="mt-1 text-sm text-slate-500">{s.text}</p>
+        </div>
+      </div>
+      {slides.length > 1 && (
+        <div className="mt-6 flex gap-2">
+          {slides.map((_, k) => (
+            <span
+              key={k}
+              className={`h-2 rounded-full ${k === 0 ? "w-6 bg-emerald-500" : "w-2 bg-slate-200"}`}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 /* ========================================================================== */
 /* 1. CLASSIC — a complete, trustworthy local-pharmacy website                */
@@ -175,7 +217,7 @@ function Classic(d: TemplateData) {
           <span className={freshBadge(d.fresh)}>{d.stockLabel}</span>
         </div>
         <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6">
-          <StockTable items={d.stockItems} isHospital={d.isHospital} theme={classicStock} />
+          <StockList d={d} theme={classicStock} />
         </div>
       </section>
 
@@ -279,7 +321,7 @@ function Modern(d: TemplateData) {
 
       {/* CAROUSEL */}
       <section className="mx-auto max-w-6xl px-6 py-14">
-        <Carousel slides={slides} />
+        {d.preview ? <StaticCarousel slides={slides} /> : <Carousel slides={slides} />}
       </section>
 
       {/* SERVICES */}
@@ -306,9 +348,8 @@ function Modern(d: TemplateData) {
             <span className={freshBadge(d.fresh)}>{d.stockLabel}</span>
           </div>
           <div className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-100">
-            <StockTable
-              items={d.stockItems}
-              isHospital={d.isHospital}
+            <StockList
+              d={d}
               theme={{
                 wrap: "overflow-x-auto rounded-2xl ring-1 ring-slate-100",
                 thead: "bg-slate-50 text-xs uppercase text-slate-500",
@@ -435,9 +476,8 @@ function Minimal(d: TemplateData) {
           <h2 className="text-sm font-medium uppercase tracking-[0.25em] text-slate-400">Medicine stock</h2>
           <span className={`text-xs ${d.fresh ? "text-emerald-600" : "text-amber-600"}`}>{d.stockLabel}</span>
         </div>
-        <StockTable
-          items={d.stockItems}
-          isHospital={d.isHospital}
+        <StockList
+          d={d}
           theme={{
             wrap: "overflow-x-auto",
             thead: "text-[11px] uppercase tracking-wider text-slate-300",
@@ -523,9 +563,8 @@ function Bold(d: TemplateData) {
             <h2 className="text-3xl font-black uppercase tracking-tight">Medicine stock</h2>
             <span className={`px-3 py-1 text-xs font-black uppercase ${d.fresh ? "bg-emerald-400 text-slate-900" : "bg-amber-400 text-slate-900"}`}>{d.stockLabel}</span>
           </div>
-          <StockTable
-            items={d.stockItems}
-            isHospital={d.isHospital}
+          <StockList
+            d={d}
             theme={{
               wrap: "overflow-x-auto text-slate-200",
               thead: "border-b-2 border-slate-700 text-xs uppercase text-emerald-400",
@@ -685,9 +724,8 @@ function Clinical(d: TemplateData) {
           <span className={freshBadge(d.fresh)}>{d.stockLabel}</span>
         </div>
         <div className="rounded-2xl border border-sky-100 bg-white p-6">
-          <StockTable
-            items={d.stockItems}
-            isHospital={d.isHospital}
+          <StockList
+            d={d}
             theme={{
               wrap: "overflow-x-auto rounded-xl ring-1 ring-sky-100",
               thead: "bg-sky-50 text-xs uppercase text-sky-700",

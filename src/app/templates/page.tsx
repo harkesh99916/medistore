@@ -41,6 +41,9 @@ export default function TemplatesGalleryPage() {
         <div className="mt-10 grid gap-8 lg:grid-cols-2">
           {TEMPLATES.map((tpl) => {
             const previewUrl = `/s/${DEMO_SLUG}?t=${tpl.key}`;
+            // The iframe loads a non-interactive variant (no client components, so
+            // no React hydration inside the preview); the links open the full page.
+            const iframeUrl = `${previewUrl}&preview=1`;
             return (
               <div
                 key={tpl.key}
@@ -59,7 +62,7 @@ export default function TemplatesGalleryPage() {
                 {/* live preview (non-interactive); click-through overlay opens full page */}
                 <div className="relative h-80 overflow-hidden bg-white">
                   <iframe
-                    src={previewUrl}
+                    src={iframeUrl}
                     title={`${tpl.label} design preview`}
                     loading="lazy"
                     tabIndex={-1}

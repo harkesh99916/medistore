@@ -18,10 +18,10 @@ export default async function StorePublicPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ t?: string }>;
+  searchParams: Promise<{ t?: string; preview?: string }>;
 }) {
   const { slug } = await params;
-  const { t } = await searchParams;
+  const { t, preview } = await searchParams;
 
   const store = await prisma.store.findUnique({
     where: { slug },
@@ -71,6 +71,7 @@ export default async function StorePublicPage({
     stockLabel: store.stockUpdatedAt
       ? `Last updated ${relativeDays(store.stockUpdatedAt)} — ${formatDateIST(store.stockUpdatedAt)}`
       : "Stock not yet added",
+    preview: preview === "1",
   };
 
   return (
