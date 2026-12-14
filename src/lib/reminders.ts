@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { stockIsFresh, daysSince, STOCK_FRESH_WINDOW_DAYS } from "@/lib/compliance";
+import { stockIsFresh, daysSince, relativeDays, STOCK_FRESH_WINDOW_DAYS } from "@/lib/compliance";
 import { sendWhatsApp } from "@/lib/whatsapp";
 
 // Don't re-send a reminder to the same store within this many days.
@@ -15,7 +15,7 @@ export function buildReminderMessage(
   link: string,
 ): string {
   const staleInfo = lastUpload
-    ? `Your medicine stock was last updated ${daysSince(lastUpload)} day(s) ago.`
+    ? `Your medicine stock was last updated ${relativeDays(lastUpload)}.`
     : `You have not uploaded your medicine stock yet.`;
 
   return (

@@ -173,7 +173,12 @@ export async function sendTestReminderAction() {
 
   const outcome = await sendReminderForStore(session!.storeId);
   revalidatePath("/dashboard/reminders");
-  redirect(`/dashboard/reminders?tested=${outcome.status}`);
+  // A failure with no WhatsApp number isn't a send error — guide the user to add one.
+  const status =
+    outcome.status === "failed" && outcome.detail === "No WhatsApp number"
+      ? "nonumber"
+      : outcome.status;
+  redirect(`/dashboard/reminders?tested=${status}`);
 }
 
 // Marks stock as refreshed now — the weekly-freshness source of truth.

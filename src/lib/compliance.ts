@@ -18,6 +18,20 @@ export function daysSince(date: Date): number {
   return Math.floor((Date.now() - date.getTime()) / (1000 * 60 * 60 * 24));
 }
 
+/** Human "today / yesterday / N days ago" label for a stock-update time. */
+export function relativeDays(date: Date): string {
+  const d = daysSince(date);
+  if (d <= 0) return "today";
+  if (d === 1) return "yesterday";
+  return `${d} days ago`;
+}
+
+/** Format a date in India Standard Time so it reads correctly regardless of the
+ * server's timezone (the server runs in UTC). */
+export function formatDateIST(date: Date): string {
+  return date.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" });
+}
+
 export function stockIsFresh(stockUpdatedAt: Date | null): boolean {
   if (!stockUpdatedAt) return false;
   return daysSince(stockUpdatedAt) <= STOCK_FRESH_DAYS;

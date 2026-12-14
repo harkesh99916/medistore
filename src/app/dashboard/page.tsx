@@ -69,7 +69,7 @@ export default async function DashboardOverview() {
           <p className="text-sm text-slate-600">
             Shareable link {store.published ? "(live)" : "(not published yet)"}:
           </p>
-          <code className="mt-2 block break-all rounded bg-slate-100 px-3 py-2 text-xs">
+          <code className="mt-2 block overflow-x-auto whitespace-nowrap rounded bg-slate-100 px-3 py-2 text-xs">
             {base}/s/{store.slug}
           </code>
           <div className="mt-4 flex flex-wrap gap-3 text-sm">

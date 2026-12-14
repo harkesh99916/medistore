@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
-import { daysSince, stockIsFresh } from "@/lib/compliance";
+import { relativeDays, formatDateIST, stockIsFresh } from "@/lib/compliance";
 import { pharmacistPhotoSrc } from "@/lib/photo";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -69,7 +69,7 @@ export default async function StorePublicPage({
     })),
     fresh,
     stockLabel: store.stockUpdatedAt
-      ? `Last updated ${daysSince(store.stockUpdatedAt)} day(s) ago — ${store.stockUpdatedAt.toLocaleDateString("en-IN")}`
+      ? `Last updated ${relativeDays(store.stockUpdatedAt)} — ${formatDateIST(store.stockUpdatedAt)}`
       : "Stock not yet added",
   };
 

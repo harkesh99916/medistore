@@ -7,7 +7,7 @@ import {
   removeStockItemAction,
   confirmStockAction,
 } from "@/app/actions";
-import { daysSince, stockIsFresh, STOCK_FRESH_WINDOW_DAYS } from "@/lib/compliance";
+import { relativeDays, stockIsFresh, STOCK_FRESH_WINDOW_DAYS } from "@/lib/compliance";
 import QuickAdd from "./QuickAdd";
 
 export const dynamic = "force-dynamic";
@@ -45,7 +45,7 @@ export default async function StockPage({
           }`}
         >
           {store.stockUpdatedAt
-            ? `Last updated ${daysSince(store.stockUpdatedAt)} day(s) ago`
+            ? `Last updated ${relativeDays(store.stockUpdatedAt)}`
             : "Never updated"}
         </span>
       </div>

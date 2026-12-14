@@ -104,12 +104,13 @@ export default function ImportMapper({
           <fieldset className="space-y-2">
             <legend className="text-sm font-medium">How should we apply this?</legend>
             <label className="flex items-center gap-2 text-sm">
-              <input type="radio" name="mode" value="replace" defaultChecked />
-              Replace my entire stock list with this file
+              <input type="radio" name="mode" value="merge" defaultChecked />
+              Merge — add new items and top up quantities of existing ones
             </label>
             <label className="flex items-center gap-2 text-sm">
-              <input type="radio" name="mode" value="merge" />
-              Merge — add new items and top up quantities of existing ones
+              <input type="radio" name="mode" value="replace" />
+              Replace my entire stock list with this file
+              <span className="font-medium text-red-600">(deletes current stock)</span>
             </label>
           </fieldset>
 

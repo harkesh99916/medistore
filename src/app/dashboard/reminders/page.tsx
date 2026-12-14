@@ -13,7 +13,11 @@ const TEST_MSG: Record<string, { cls: string; text: string }> = {
     cls: "bg-sky-50 text-sky-700",
     text: "Dry run: WhatsApp isn't configured yet, so the message was logged instead of sent. Check the server console.",
   },
-  failed: { cls: "bg-red-50 text-red-700", text: "Test reminder failed — see the latest log row below." },
+  nonumber: {
+    cls: "bg-amber-50 text-amber-800",
+    text: "Add a WhatsApp number above and save your settings first, then send a test reminder.",
+  },
+  failed: { cls: "bg-red-50 text-red-700", text: "Test reminder failed — please check the recent reminders below and try again." },
 };
 
 export default async function RemindersPage({
