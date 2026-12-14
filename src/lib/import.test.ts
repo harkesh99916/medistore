@@ -1,0 +1,179 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import {
+  parseTable,
+  detectSource,
+  autoMap,
+  rowToItem,
+  mapRows,
+  MAX_IMPORT_ROWS,
+  type Mapping,
+} from "./import";
+
+const buf = (s: string): ArrayBuffer => new TextEncoder().encode(s).buffer as ArrayBuffer;
+
+describe("rowToItem — field + number parsing", () => {
+  const m: Mapping = {
+    name: 0,
+    quantity: 1,
+    mrp: 2,
+    manufacturer: 3,
+    generic: 4,
+    brand: 5,
+    ptr: 6,
+    ptc: 7,
+    unit: 8,
+  };
+
+  test("maps a full row", () => {
+    const item = rowToItem(
+      ["Paracetamol 650", "120", "31.50", "Micro Labs", "Paracetamol", "Dolo 650", "20", "25", "strip"],
+      m,
+    );
+    assert.deepEqual(item, {
+      name: "Paracetamol 650",
+      quantity: 120,
+      mrp: 31.5,
+      manufacturer: "Micro Labs",
+      generic: "Paracetamol",
+      brand: "Dolo 650",
+      ptr: 20,
+      ptc: 25,
+      unit: "strip",
+    });
+  });
+
+  test("returns null when the name is empty", () => {
+    assert.equal(rowToItem(["", "5"], { name: 0, quantity: 1 }), null);
+    assert.equal(rowToItem(["   ", "5"], { name: 0, quantity: 1 }), null);
+  });
+
+  test("trims the name", () => {
+    assert.equal(rowToItem(["  Amoxicillin  "], { name: 0 })?.name, "Amoxicillin");
+  });
+
+  // Regression: a decimal quantity used to drop the dot ("12.5" -> 125).
+  test("rounds a decimal quantity instead of stripping the dot", () => {
+    assert.equal(rowToItem(["Med", "12.5"], { name: 0, quantity: 1 })?.quantity, 13);
+    assert.equal(rowToItem(["Med", "12.4"], { name: 0, quantity: 1 })?.quantity, 12);
+  });
+
+  test("parses thousands separators in quantity and price", () => {
+    const item = rowToItem(["Med", "1,200", "1,234.50"], { name: 0, quantity: 1, mrp: 2 });
+    assert.equal(item?.quantity, 1200);
+    assert.equal(item?.mrp, 1234.5);
+  });
+
+  test("strips currency symbols from price", () => {
+    assert.equal(rowToItem(["Med", "0", "₹85.00"], { name: 0, quantity: 1, mrp: 2 })?.mrp, 85);
+  });
+
+  test("non-numeric or empty numbers become null", () => {
+    const item = rowToItem(["Med", "abc", ""], { name: 0, quantity: 1, mrp: 2 });
+    assert.equal(item?.quantity, null);
+    assert.equal(item?.mrp, null);
+  });
+
+  test("unmapped (-1) and out-of-range columns yield null fields", () => {
+    const item = rowToItem(["OnlyName"], { name: 0, quantity: 1, mrp: -1 });
+    assert.equal(item?.name, "OnlyName");
+    assert.equal(item?.quantity, null); // index 1 is out of range
+    assert.equal(item?.mrp, null); // unmapped
+  });
+});
+
+describe("mapRows", () => {
+  test("drops rows without a name and keeps the rest", () => {
+    const rows = [["Med A", "5"], ["", "9"], ["Med B", "3"]];
+    const items = mapRows(rows, { name: 0, quantity: 1 });
+    assert.equal(items.length, 2);
+    assert.deepEqual(items.map((i) => i.name), ["Med A", "Med B"]);
+  });
+});
+
+describe("autoMap — column detection", () => {
+  test("maps generic headers to their fields", () => {
+    const map = autoMap(["Medicine Name", "Quantity", "MRP", "Manufacturer", "Generic", "Brand"]);
+    assert.equal(map.name, 0);
+    assert.equal(map.quantity, 1);
+    assert.equal(map.mrp, 2);
+    assert.equal(map.manufacturer, 3);
+    assert.equal(map.generic, 4);
+    assert.equal(map.brand, 5);
+  });
+
+  test("a lone 'Company Name' column is manufacturer, not name", () => {
+    const map = autoMap(["Company Name"]);
+    assert.equal(map.manufacturer, 0);
+    assert.equal(map.name, -1);
+  });
+
+  test("strong aliases win before weak fallbacks claim a column", () => {
+    // "Item Name" is a strong name alias; "Rate" is only a weak mrp fallback.
+    const map = autoMap(["Item Name", "Rate"]);
+    assert.equal(map.name, 0);
+    assert.equal(map.mrp, 1);
+  });
+
+  test("each column is claimed by at most one field", () => {
+    const map = autoMap(["Qty", "MRP"]);
+    const used = Object.values(map).filter((i) => i >= 0);
+    assert.equal(new Set(used).size, used.length);
+  });
+
+  test("unmatched headers stay -1", () => {
+    const map = autoMap(["Totally Unrelated"]);
+    assert.equal(map.name, -1);
+  });
+});
+
+describe("detectSource", () => {
+  test("Tally: particulars + closing", () => {
+    assert.equal(detectSource(["Particulars", "Closing Qty"]), "Tally");
+  });
+  test("Marg: closing qty without particulars", () => {
+    assert.equal(detectSource(["Item", "Closing Qty", "Company"]), "Marg");
+  });
+  test("Vyapar: item name + sale price", () => {
+    assert.equal(detectSource(["Item Name", "Sale Price"]), "Vyapar");
+  });
+  test("Generic: anything else", () => {
+    assert.equal(detectSource(["Name", "MRP"]), "Generic");
+  });
+});
+
+describe("parseTable — CSV", () => {
+  test("parses headers and rows, trimming and skipping blank lines", async () => {
+    const csv = "Name, Qty ,MRP\nParacetamol, 120 ,31.50\n\nCetirizine,90,28\n";
+    const { headers, rows } = await parseTable("stock.csv", buf(csv));
+    assert.deepEqual(headers, ["Name", "Qty", "MRP"]);
+    assert.equal(rows.length, 2);
+    assert.deepEqual(rows[0], ["Paracetamol", "120", "31.50"]);
+    assert.deepEqual(rows[1], ["Cetirizine", "90", "28"]);
+  });
+
+  test("end-to-end: parse -> autoMap -> mapRows", async () => {
+    const csv = "Medicine,Quantity,MRP,Manufacturer\nDolo 650,240,31.50,Micro Labs\n";
+    const { headers, rows } = await parseTable("x.csv", buf(csv));
+    const items = mapRows(rows, autoMap(headers));
+    assert.equal(items.length, 1);
+    assert.deepEqual(items[0], {
+      name: "Dolo 650",
+      quantity: 240,
+      mrp: 31.5,
+      manufacturer: "Micro Labs",
+      brand: null,
+      generic: null,
+      ptr: null,
+      ptc: null,
+      unit: null,
+    });
+  });
+
+  test("caps the number of data rows at MAX_IMPORT_ROWS", async () => {
+    const lines = ["Name,Qty"];
+    for (let i = 0; i < MAX_IMPORT_ROWS + 50; i++) lines.push(`Med ${i},1`);
+    const { rows } = await parseTable("big.csv", buf(lines.join("\n")));
+    assert.equal(rows.length, MAX_IMPORT_ROWS);
+  });
+});
