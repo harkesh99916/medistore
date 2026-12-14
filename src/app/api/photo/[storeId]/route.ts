@@ -12,10 +12,12 @@ export async function GET(
 
   const pharmacist = await prisma.pharmacist.findUnique({
     where: { storeId },
-    select: { photoData: true, photoMime: true },
+    select: { photoData: true, photoMime: true, store: { select: { published: true } } },
   });
 
-  if (!pharmacist?.photoData || !pharmacist.photoMime) {
+  // Only serve photos for published stores — a draft store's photo must not be
+  // reachable by guessing its storeId (matches the public page's published gate).
+  if (!pharmacist?.store?.published || !pharmacist.photoData || !pharmacist.photoMime) {
     return new Response("Not found", { status: 404 });
   }
 

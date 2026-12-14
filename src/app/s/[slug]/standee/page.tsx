@@ -13,7 +13,7 @@ export default async function StandeePage({
   const { slug } = await params;
 
   const store = await prisma.store.findUnique({ where: { slug } });
-  if (!store) notFound();
+  if (!store || !store.published) notFound();
 
   const base = process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000";
   const publicUrl = `${base}/s/${store.slug}`;

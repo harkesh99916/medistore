@@ -149,8 +149,10 @@ function toNumber(v: string): number | null {
 }
 
 function toInt(v: string): number | null {
-  const n = parseInt(v.replace(/[^0-9]/g, ""), 10);
-  return Number.isNaN(n) ? null : n;
+  // Parse as a number first (keeping the decimal point) then round, so a value
+  // like "12.5" becomes 13 — not 125 from stripping the dot.
+  const n = parseFloat(v.replace(/[^0-9.]/g, ""));
+  return Number.isNaN(n) ? null : Math.round(n);
 }
 
 export type ImportedItem = {

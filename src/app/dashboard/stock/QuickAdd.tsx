@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { addStockItemAction } from "@/app/actions";
 
@@ -31,28 +31,32 @@ export default function QuickAdd() {
   const [q, setQ] = useState("");
   const [results, setResults] = useState<Medicine[]>([]);
   const [loading, setLoading] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (q.trim().length < 2) {
       setResults([]);
+      setLoading(false); // clear a spinner left over from a longer query
       return;
     }
     setLoading(true);
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(async () => {
+    const ctrl = new AbortController();
+    const id = setTimeout(async () => {
       try {
-        const res = await fetch(`/api/medicines?q=${encodeURIComponent(q.trim())}`);
+        const res = await fetch(`/api/medicines?q=${encodeURIComponent(q.trim())}`, {
+          signal: ctrl.signal,
+        });
         const data = await res.json();
         setResults(data.medicines ?? []);
-      } catch {
-        setResults([]);
+      } catch (e) {
+        // Ignore aborts (a newer keystroke superseded this fetch).
+        if ((e as Error)?.name !== "AbortError") setResults([]);
       } finally {
-        setLoading(false);
+        if (!ctrl.signal.aborted) setLoading(false);
       }
     }, 250);
     return () => {
-      if (timer.current) clearTimeout(timer.current);
+      clearTimeout(id);
+      ctrl.abort();
     };
   }, [q]);
 

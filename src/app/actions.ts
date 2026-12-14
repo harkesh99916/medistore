@@ -52,14 +52,30 @@ export async function signupAction(formData: FormData) {
     slug = `${slug}-${Math.random().toString(36).slice(2, 6)}`;
   }
 
-  const store = await prisma.store.create({
-    data: { slug, name: storeName, licenceNumbers: "", licenceHolder: "", address: "" },
-  });
-  const user = await prisma.user.create({
-    data: { email, password: await bcrypt.hash(password, 10), storeId: store.id },
-  });
+  const passwordHash = await bcrypt.hash(password, 10);
 
-  await createSession({ userId: user.id, storeId: store.id });
+  // Create the store and user atomically: if the user insert fails (e.g. a
+  // concurrent signup already took this email), the store is rolled back too
+  // instead of being left orphaned.
+  let created: { userId: string; storeId: string };
+  try {
+    created = await prisma.$transaction(async (tx) => {
+      const store = await tx.store.create({
+        data: { slug, name: storeName, licenceNumbers: "", licenceHolder: "", address: "" },
+      });
+      const user = await tx.user.create({
+        data: { email, password: passwordHash, storeId: store.id },
+      });
+      return { userId: user.id, storeId: store.id };
+    });
+  } catch (e) {
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
+      redirect("/signup?error=exists");
+    }
+    throw e;
+  }
+
+  await createSession(created);
   redirect("/dashboard");
 }
 
@@ -67,9 +83,14 @@ export async function loginAction(formData: FormData) {
   const email = String(formData.get("email") || "").trim().toLowerCase();
   const password = String(formData.get("password") || "");
 
-  // Rate-limit by IP + email: 5 attempts per 10 minutes.
+  // Rate-limit per IP+email (5 / 10 min) AND per IP overall (30 / 10 min), so
+  // spraying many different emails from one IP is also throttled.
   const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-  if (!rateLimit(`login:${ip}:${email}`, 5, 10 * 60 * 1000)) {
+  const window = 10 * 60 * 1000;
+  if (
+    !rateLimit(`login:${ip}:${email}`, 5, window) ||
+    !rateLimit(`login-ip:${ip}`, 30, window)
+  ) {
     redirect("/login?error=ratelimited");
   }
 
@@ -308,7 +329,8 @@ export async function confirmImportAction(formData: FormData) {
   if (!session) redirect("/login");
 
   const jobId = String(formData.get("jobId") || "");
-  const mode = String(formData.get("mode") || "replace"); // "replace" | "merge"
+  // Default to the non-destructive mode if somehow absent (the UI always sends it).
+  const mode = String(formData.get("mode") || "merge"); // "replace" | "merge"
 
   let mapping: Mapping = {};
   try {
@@ -323,10 +345,32 @@ export async function confirmImportAction(formData: FormData) {
   if (!job) redirect("/dashboard/stock?error=empty");
 
   const rows: string[][] = JSON.parse(job!.rows);
-  const items = mapRows(rows, mapping);
-  if (items.length === 0) {
+  const mapped = mapRows(rows, mapping);
+  if (mapped.length === 0) {
     redirect(`/dashboard/stock/import/${jobId}?error=nomap`);
   }
+
+  // Combine duplicate medicine names within the uploaded file: sum quantities and
+  // keep the first non-empty value for every other field. Without this, a name
+  // listed twice would create duplicate rows (replace) or lose a quantity because
+  // both updates run against the same pre-fetch snapshot (merge).
+  const byNameInFile = new Map<string, (typeof mapped)[number]>();
+  for (const item of mapped) {
+    const prev = byNameInFile.get(item.name);
+    if (!prev) {
+      byNameInFile.set(item.name, { ...item });
+      continue;
+    }
+    prev.quantity = (prev.quantity ?? 0) + (item.quantity ?? 0);
+    prev.manufacturer ??= item.manufacturer;
+    prev.brand ??= item.brand;
+    prev.generic ??= item.generic;
+    prev.mrp ??= item.mrp;
+    prev.ptr ??= item.ptr;
+    prev.ptc ??= item.ptc;
+    prev.unit ??= item.unit;
+  }
+  const items = [...byNameInFile.values()];
 
   if (mode === "merge") {
     // Fetch existing items once, then apply all changes in a single transaction
