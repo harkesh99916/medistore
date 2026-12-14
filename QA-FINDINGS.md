@@ -8,7 +8,7 @@ Customer-facing pages and all core store-keeper features work. No broken
 functionality found. A handful of UX/cosmetic issues and one safety-default worth
 fixing. Details below, highest-impact first.
 
-**Status (2026-12-14): findings 1, 3, 4 fixed; finding 2 investigated & deferred (benign).**
+**Status (2026-12-14): all findings (1, 2, 3, 4) fixed and verified live.**
 
 ## Findings
 
@@ -20,19 +20,30 @@ Recommend: default to **Merge**, and/or add a confirm step for Replace.
 File: `src/app/dashboard/stock/import/[jobId]/ImportMapper.tsx`
 FIXED: Merge is now the default; Replace is labelled "(deletes current stock)" in red.
 
-### 2. React hydration warning (#418) on `/templates` — LOW (console-only) — DEFERRED
-The design gallery logs a React #418 hydration error. It comes from the 5 iframe
-previews; React auto-recovers and the page renders correctly. **Customer store pages
-loaded directly are clean** (verified classic/modern/clinical — no console errors).
-No visual or functional impact.
-Files: `src/app/templates/page.tsx`, `src/app/s/[slug]/page.tsx`
-DEFERRED: Traced the root layout, the store server component (all dynamic values are
-baked server-side) and every client component (StockTable, Carousel, PrintButton,
-header/footer) — all hydration-safe, and each store page loads with zero console
-errors on its own. The warning only appears when `/templates` hydrates 5 full app
-instances at once inside scaled, lazy-loaded iframes. No deterministic cause in app
-code and no customer-facing impact; a clean fix needs a dedicated non-interactive
-preview route (a larger change), so it's deferred rather than guess-patched.
+### 2. React hydration warning (#418) on `/templates` — LOW (console-only) — FIXED
+The design gallery logged a React #418 hydration error. It came from the 5 iframe
+previews; React auto-recovered and the page rendered correctly. **Customer store pages
+loaded directly were always clean** (verified classic/modern/clinical — no console errors),
+so there was no visual or functional impact.
+Files: `src/app/templates/page.tsx`, `src/app/s/[slug]/page.tsx`,
+`src/app/s/[slug]/StockTable.tsx`, `src/app/s/[slug]/StockTableView.tsx` (new),
+`src/app/s/[slug]/templates.tsx`
+
+Root cause: the gallery embedded 5 full store pages in iframes, and each one
+hydrated its client components (the search `StockTable` and Modern's `Carousel`).
+The warning only surfaced in the multi-iframe preview context — a benign, auto-
+recovered mismatch — never on a store page loaded on its own.
+
+FIXED (commit 28045d5): added a preview mode (`?preview=1`) that renders a template
+with **zero client components** — a static, server-rendered `StockTableView` (no
+search box) and a static first-slide carousel — so the preview iframes do no React
+hydration at all (nothing to hydrate = no possible mismatch). The gallery iframes now
+use `?preview=1`; the "Full preview ↗" links still open the fully interactive page.
+The interactive `StockTable` was refactored to reuse the same `StockTableView`
+internally, so the real page and the preview stay visually identical.
+Verified live: `/templates` console is clean after all previews load; the normal
+store page keeps its working search + rotating carousel; preview mode shows the
+static table with no search box — all console-clean.
 
 ### 3. Test-reminder "failed" message points to a non-existent log row — LOW — FIXED
 With no WhatsApp number set, "Send test reminder" shows
