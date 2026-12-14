@@ -1,5 +1,7 @@
 # MediStore Compliance (MVP)
 
+[![CI](https://github.com/harkesh99916/medistore/actions/workflows/ci.yml/badge.svg)](https://github.com/harkesh99916/medistore/actions/workflows/ci.yml)
+
 A multi-tenant SaaS that gives every medical store in Uttar Pradesh an FSDA-compliant
 public website — covering UP FSDA Order **FSDA/OC/2026-27/3208** (public disclosure of
 licence, pharmacist, and weekly medicine stock, plus a billing-counter QR code).
