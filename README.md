@@ -75,6 +75,21 @@ goes stale (older than the weekly window) they get a reminder to re-upload.
   staleness/cooldown checks. In production the endpoint returns 401 without the secret.
   The secret is compared in constant time.
 
+## Continuous integration
+
+- **Workflow:** `.github/workflows/ci.yml` runs `npm ci` + `npm test` (Node 22) on every
+  push and pull request to `main`. Status shows in the badge at the top.
+- **Branch protection on `main`:** merging requires the CI **`test`** check to pass, and the
+  branch must be **up to date** with `main` first (strict status checks). No pull-request
+  review is required (solo repo), and the rule is **not enforced for admins** — the repo
+  owner can still push directly to `main`.
+- **Auto-merge:** enabled at the repo level. On a PR, turn on auto-merge and GitHub merges it
+  automatically once the required `test` check goes green (updating/retesting the branch
+  against `main` first if needed).
+
+To change the protection rule, use **GitHub → Settings → Branches** (or the
+`repos/{owner}/{repo}/branches/main/protection` API).
+
 ## Roadmap (next phases)
 
 - **Phase 2:** WhatsApp/SMS weekly-update reminders, pharmacist photo upload (S3),
