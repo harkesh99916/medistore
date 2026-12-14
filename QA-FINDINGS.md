@@ -61,6 +61,40 @@ first…"; the generic failure message no longer references a log row.
 - Sample template CSV: non-issue — the link already carries the `download` attribute, so it
   downloads with the correct filename despite the `text/plain` content type. Left as-is.
 
+## Round 2 — code-review bugs (2026-12-14) — all FIXED (commit c047423)
+
+A deeper read of auth, server actions, the import pipeline, API routes and libs.
+The core is sound: all store mutations are store-scoped (no IDOR), and auth + the
+cron secret are handled correctly. Nine issues found and fixed:
+
+1. **Draft-store info leak — standee** (LOW/MED): `/s/[slug]/standee` only checked
+   `!store`, so an unpublished store's name + QR were public. Now gated on
+   `store.published`, like the public page. `src/app/s/[slug]/standee/page.tsx`
+2. **Draft-store info leak — photo API** (LOW): `/api/photo/[storeId]` served a
+   pharmacist photo for any store id. Now 404s unless the store is published.
+   `src/app/api/photo/[storeId]/route.ts`
+3. **Import decimal quantity corruption** (LOW): `toInt` stripped the dot, so
+   `12.5` → `125`. Now parses as a number and rounds. `src/lib/import.ts`
+4. **Merge import duplicate names** (LOW): a name listed twice in one file lost a
+   quantity (shared pre-fetch snapshot) or created duplicate rows. Now de-duplicated
+   by name within the file before applying. `src/app/actions.ts`
+5. **Signup not transactional** (LOW): store created before user → orphaned store if
+   the user insert failed/raced. Now one transaction + unique-collision handling.
+   `src/app/actions.ts`
+6. **Rate-limiter memory leak** (LOW/MED): expired buckets were never deleted. Now
+   swept (≤ once/min). `src/lib/ratelimit.ts`
+7. **Login throttle gap** (LOW): limited per IP+email only, so email-spray from one
+   IP wasn't capped. Added a per-IP limit (30/10 min). `src/app/actions.ts`
+8. **QuickAdd stuck spinner + stale race** (LOW): deleting the query below 2 chars
+   left "Searching…" stuck; in-flight fetches weren't aborted. Fixed both.
+   `src/app/dashboard/stock/QuickAdd.tsx`
+9. **Dead code** (trivial): removed unused `src/lib/stock.ts` (duplicate parser with
+   the same decimal bug). Plus: import apply-mode now defaults to `merge` if absent.
+
+Verified live: published demo standee still renders (200), so the new published
+gate correctly allows published stores. The 404-for-unpublished path is covered by
+the code change (not exercised live — would need a throwaway draft store).
+
 ## Verified working (no issues)
 - **Customer:** home, `/templates` gallery, all 5 templates (distinct designs, correct
   colors, real storefront photo), stock search (filter + "no match" empty state),
