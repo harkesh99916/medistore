@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
+import { getSession } from "@/lib/auth";
 import { relativeDays, formatDateIST, stockIsFresh } from "@/lib/compliance";
 import { pharmacistPhotoSrc } from "@/lib/photo";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -33,7 +34,19 @@ export default async function StorePublicPage({
     },
   });
 
-  if (!store || !store.published) notFound();
+  if (!store) notFound();
+
+  // Drafts are hidden from the public, but the signed-in owner may preview their
+  // own store before publishing (the dashboard links here).
+  let isDraftPreview = false;
+  if (!store.published) {
+    const session = await getSession();
+    if (session?.storeId === store.id) {
+      isDraftPreview = true;
+    } else {
+      notFound();
+    }
+  }
 
   const fresh = stockIsFresh(store.stockUpdatedAt);
   const photoSrc = pharmacistPhotoSrc(store.id, store.pharmacist, store.updatedAt.getTime());
@@ -76,6 +89,12 @@ export default async function StorePublicPage({
 
   return (
     <div className="min-h-screen bg-white">
+      {isDraftPreview && (
+        <div className="bg-amber-500 px-4 py-2 text-center text-sm font-semibold text-white">
+          Draft preview — this page is not published yet. Only you can see it. Publish it in
+          Store details to make it public.
+        </div>
+      )}
       <SiteHeader />
       {/* Each template manages its own section widths (full-bleed bands with
           inner max-w-6xl content), so it reads like a real website. */}

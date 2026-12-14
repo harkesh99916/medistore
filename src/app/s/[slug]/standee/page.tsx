@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
+import { getSession } from "@/lib/auth";
 import { qrDataUrl } from "@/lib/qr";
 import PrintButton from "./PrintButton";
 
@@ -13,7 +14,14 @@ export default async function StandeePage({
   const { slug } = await params;
 
   const store = await prisma.store.findUnique({ where: { slug } });
-  if (!store || !store.published) notFound();
+  if (!store) notFound();
+
+  // Drafts are hidden from the public, but the signed-in owner may preview their
+  // own standee before publishing (the dashboard links here).
+  if (!store.published) {
+    const session = await getSession();
+    if (session?.storeId !== store.id) notFound();
+  }
 
   const base = process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000";
   const publicUrl = `${base}/s/${store.slug}`;
