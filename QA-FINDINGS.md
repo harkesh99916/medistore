@@ -8,7 +8,7 @@ Customer-facing pages and all core store-keeper features work. No broken
 functionality found. A handful of UX/cosmetic issues and one safety-default worth
 fixing. Details below, highest-impact first.
 
-**Status (2026-12-14): all findings (1, 2, 3, 4) fixed and verified live.**
+**Status (2026-12-14): all findings fixed and verified live (Round 1 nos. 1–4, Round 2 nos. 1–9, Round 3 below).**
 
 ## Findings
 
@@ -94,6 +94,42 @@ cron secret are handled correctly. Nine issues found and fixed:
 Verified live: published demo standee still renders (200), so the new published
 gate correctly allows published stores. The 404-for-unpublished path is covered by
 the code change (not exercised live — would need a throwaway draft store).
+*(Now exercised live in Round 3 below — both paths confirmed.)*
+
+## Round 3 — draft-preview regression + delete-account path (2026-12-14)
+
+### 1. Owner locked out of previewing their own unpublished store — MEDIUM — FIXED
+A follow-on from Round 2 no. 1–2. Those fixes gated `/s/[slug]` and
+`/s/[slug]/standee` on `store.published`, but with **no bypass for the signed-in
+owner** — while the dashboard still links to both (and even labels the link
+"(not published yet)"). Since `published` defaults to `false` and signup doesn't
+set it, **every brand-new store** hit a hard 404 on "View page" / "Counter QR
+standee" and could not preview their site before publishing.
+Files: `src/app/s/[slug]/page.tsx`, `src/app/s/[slug]/standee/page.tsx`
+
+FIXED (commit 284c121): unpublished stores no longer blanket-404. If the session
+owns the store (`session.storeId === store.id`) it renders — the store page shows
+an amber **"Draft preview — not published yet, only you can see it"** banner; the
+standee renders normally. Non-owners / signed-out visitors still get 404.
+Verified live with a throwaway account: owner sees the draft banner + full page and
+a working standee; signed-out `curl` 404s on both. (This also closes the Round 2
+"404-for-unpublished not exercised live" gap.)
+
+### 2. No self-service way to delete a store/account — LOW (follow-up feature) — ADDED
+Surfaced during Round 3 cleanup: there was no UI path to delete a store/account, so
+throwaway and abandoned accounts lingered in the DB with no removal path (prod has
+no direct DB access from here).
+Files: `src/app/actions.ts`, `src/app/dashboard/store/page.tsx`, `src/app/login/page.tsx`
+
+ADDED (commit 7b6a7df): a red **"Danger zone"** on the store details page. The owner
+types their exact store name to confirm; `deleteAccountAction` then removes the
+`User` row (its FK to `Store` has no cascade) and the `Store` in one transaction —
+pharmacist, stock, imports, reminder logs and uploads cascade — clears the session,
+and redirects to `/login?deleted=1`, which shows a confirmation banner.
+Verified live: a wrong name is rejected ("name didn't match exactly", store
+survives); the exact name deletes → logout → deleted banner; the store page +
+standee then 404; the demo store is unaffected. Used this path to delete the
+throwaway test account, so no residual prod data remains.
 
 ## Verified working (no issues)
 - **Customer:** home, `/templates` gallery, all 5 templates (distinct designs, correct
@@ -107,7 +143,9 @@ the code change (not exercised live — would need a throwaway draft store).
 - **UI/color:** cohesive emerald/blue/dark themes, good contrast, responsive. No odd colors.
 
 ## Not exercised (scope/safety)
-- Full new-account signup (would leave junk data on prod with no UI cleanup path).
+- ~~Full new-account signup (would leave junk data on prod with no UI cleanup path).~~
+  Now exercised in Round 3 — a throwaway account was created and then removed via the
+  new delete-account path, so there's a UI cleanup path and no residual data.
 - Publish / hospital-mode toggles (would alter the live demo page).
 - Real WhatsApp send (dry-run only; prod is in dry-run mode — tokens unset).
 
