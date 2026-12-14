@@ -446,3 +446,39 @@ export async function confirmStockAction() {
   revalidatePath("/dashboard/stock");
   redirect("/dashboard/stock?confirmed=1");
 }
+
+/**
+ * Permanently delete the signed-in store, its account and all associated data.
+ * Irreversible — the user must type their exact store name to confirm.
+ */
+export async function deleteAccountAction(formData: FormData) {
+  const session = await getSession();
+  if (!session) redirect("/login");
+
+  const store = await prisma.store.findUnique({
+    where: { id: session!.storeId },
+    select: { name: true },
+  });
+  if (!store) {
+    // Store already gone — just clear the stale session.
+    await destroySession();
+    redirect("/login?deleted=1");
+  }
+
+  // Require an exact-name confirmation so this can't fire by accident.
+  const confirm = String(formData.get("confirm") || "").trim();
+  if (confirm !== store!.name.trim()) {
+    redirect("/dashboard/store?error=delconfirm");
+  }
+
+  // The store's children (pharmacist, stock, imports, reminder logs, uploads)
+  // cascade on delete; the User row references the store with no cascade, so it
+  // must be removed first. Do both in one transaction.
+  await prisma.$transaction([
+    prisma.user.deleteMany({ where: { storeId: session!.storeId } }),
+    prisma.store.delete({ where: { id: session!.storeId } }),
+  ]);
+
+  await destroySession();
+  redirect("/login?deleted=1");
+}
