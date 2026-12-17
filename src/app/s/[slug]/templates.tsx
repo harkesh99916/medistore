@@ -1108,9 +1108,9 @@ function Warm(d: TemplateData) {
         t={{
           bar: "border-b border-amber-200/60 bg-amber-50/95 backdrop-blur",
           mark: "rounded-full bg-amber-700 font-serif font-bold text-amber-50",
-          name: "font-serif text-lg font-bold text-amber-950",
+          name: "font-serif text-base font-bold text-amber-950 sm:text-lg",
           link: "rounded-full px-3 py-2 text-sm font-medium text-amber-900/80 hover:bg-amber-100",
-          call: "rounded-full bg-amber-600 px-4 py-2 font-semibold text-white hover:bg-amber-700",
+          call: "rounded-full bg-amber-600 px-3.5 py-2 font-semibold text-white hover:bg-amber-700 sm:px-4",
         }}
       />
 
