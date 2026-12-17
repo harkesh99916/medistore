@@ -29,8 +29,8 @@ export function SiteFooter({ standeeSlug }: { standeeSlug?: string }) {
             <Link href="/templates" className="text-slate-500 hover:text-slate-800">
               Designs
             </Link>
-            <Link href="/signup" className="font-semibold text-emerald-600 hover:underline">
-              Create your own →
+            <Link href="/#contact" className="font-semibold text-emerald-600 hover:underline">
+              Get started →
             </Link>
           </div>
         </div>

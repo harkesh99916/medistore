@@ -100,14 +100,14 @@ export default function TemplatesGalleryPage() {
         <div className="mt-14 rounded-2xl bg-emerald-600 px-8 py-10 text-center text-white">
           <h2 className="text-2xl font-bold">Ready to publish your store page?</h2>
           <p className="mx-auto mt-2 max-w-xl text-emerald-50">
-            Create your website, enter your licence and pharmacist details, upload
-            your stock, and pick any of these designs — all in about 10 minutes.
+            We set up your website with your licence and pharmacist details and
+            publish it in any of these designs. Get in touch to get started.
           </p>
           <Link
-            href="/signup"
+            href="/#contact"
             className="mt-6 inline-block rounded-lg bg-white px-6 py-3 font-semibold text-emerald-700 hover:bg-emerald-50"
           >
-            Create my store website
+            Get started
           </Link>
         </div>
 

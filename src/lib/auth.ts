@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { SignJWT, jwtVerify } from "jose";
 
 if (!process.env.AUTH_SECRET && process.env.NODE_ENV === "production") {
@@ -12,7 +13,8 @@ const secret = new TextEncoder().encode(
 );
 const COOKIE = "session";
 
-export type Session = { userId: string; storeId: string };
+// storeId is "" for the admin (who owns no store); isAdmin gates the /admin panel.
+export type Session = { userId: string; storeId: string; isAdmin: boolean };
 
 export async function createSession(payload: Session): Promise<void> {
   const token = await new SignJWT(payload)
@@ -37,10 +39,26 @@ export async function getSession(): Promise<Session | null> {
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, secret);
-    return { userId: String(payload.userId), storeId: String(payload.storeId) };
+    return {
+      userId: String(payload.userId),
+      storeId: payload.storeId ? String(payload.storeId) : "",
+      isAdmin: payload.isAdmin === true,
+    };
   } catch {
     return null;
   }
+}
+
+/**
+ * Gate server components / actions behind the single admin account. Redirects
+ * to /login when signed out and to /dashboard when a non-admin reaches it.
+ * Returns the admin session (storeId is null for the admin).
+ */
+export async function requireAdmin(): Promise<Session> {
+  const session = await getSession();
+  if (!session) redirect("/login");
+  if (!session.isAdmin) redirect("/dashboard");
+  return session;
 }
 
 export async function destroySession(): Promise<void> {

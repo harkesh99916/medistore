@@ -1,0 +1,223 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { prisma } from "@/lib/db";
+import {
+  adminUpdateStoreAction,
+  adminDeleteStoreAction,
+  addPaymentAction,
+  togglePaymentPaidAction,
+  removePaymentAction,
+} from "@/app/actions";
+
+export const dynamic = "force-dynamic";
+
+function periodMonth(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+const NOTICES: Record<string, string> = {
+  created: "Store created. Share the login with the owner.",
+  saved: "Changes saved.",
+  paid: "Payment recorded.",
+  premoved: "Payment removed.",
+};
+const ERRORS: Record<string, string> = {
+  delconfirm: "The name you typed didn't match. Store not deleted.",
+};
+
+export default async function ManageStorePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ created?: string; saved?: string; paid?: string; premoved?: string; error?: string }>;
+}) {
+  const { id } = await params;
+  const sp = await searchParams;
+  const notice = Object.keys(NOTICES).find((k) => sp[k as keyof typeof sp]);
+  const error = sp.error && ERRORS[sp.error] ? ERRORS[sp.error] : null;
+
+  const store = await prisma.store.findUnique({
+    where: { id },
+    include: {
+      user: { select: { email: true } },
+      payments: { orderBy: [{ periodMonth: "desc" }, { createdAt: "desc" }] },
+    },
+  });
+  if (!store) notFound();
+
+  const thisMonth = periodMonth(new Date());
+  const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
+
+  return (
+    <div className="space-y-8">
+      <div>
+        <Link href="/admin" className="text-sm text-slate-500 hover:underline">
+          ← Back to stores
+        </Link>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold">{store!.name}</h1>
+            <p className="mt-1 text-sm text-slate-500">
+              <a href={`/s/${store!.slug}`} target="_blank" className="text-emerald-700 hover:underline">
+                /s/{store!.slug} ↗
+              </a>
+              {store!.user?.email ? ` · owner ${store!.user.email}` : " · no owner login"}
+            </p>
+          </div>
+          <span
+            className={`rounded-full px-3 py-1 text-xs font-semibold ${
+              store!.published ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-500"
+            }`}
+          >
+            {store!.published ? "Published" : "Draft"}
+          </span>
+        </div>
+      </div>
+
+      {notice && (
+        <p className="rounded-lg bg-emerald-50 px-4 py-2 text-sm text-emerald-700">
+          {NOTICES[notice]}
+        </p>
+      )}
+      {error && <p className="rounded-lg bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
+
+      {/* Settings: publish + fee */}
+      <section className="rounded-xl border border-slate-200 p-6">
+        <h2 className="font-semibold text-slate-800">Settings</h2>
+        <form action={adminUpdateStoreAction} className="mt-4 flex flex-wrap items-end gap-6">
+          <input type="hidden" name="storeId" value={store!.id} />
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              name="published"
+              defaultChecked={store!.published}
+              className="h-4 w-4 rounded border-slate-300"
+            />
+            Published (publicly visible)
+          </label>
+          <label className="block">
+            <span className="text-sm font-medium">Monthly fee (₹)</span>
+            <input
+              name="monthlyFee"
+              type="number"
+              defaultValue={store!.monthlyFee}
+              className="mt-1 w-32 rounded-lg border border-slate-300 px-3 py-2 outline-none focus:border-emerald-500"
+            />
+          </label>
+          <button className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">
+            Save
+          </button>
+        </form>
+      </section>
+
+      {/* Payment ledger */}
+      <section className="rounded-xl border border-slate-200 p-6">
+        <h2 className="font-semibold text-slate-800">Payments</h2>
+
+        <form action={addPaymentAction} className="mt-4 flex flex-wrap items-end gap-4 border-b border-slate-100 pb-6">
+          <input type="hidden" name="storeId" value={store!.id} />
+          <label className="block">
+            <span className="text-xs font-medium text-slate-500">Period (month)</span>
+            <input
+              name="periodMonth"
+              type="month"
+              defaultValue={thisMonth}
+              className="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-500"
+            />
+          </label>
+          <label className="block">
+            <span className="text-xs font-medium text-slate-500">Amount (₹)</span>
+            <input
+              name="amount"
+              type="number"
+              defaultValue={store!.monthlyFee}
+              className="mt-1 w-28 rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-500"
+            />
+          </label>
+          <label className="block">
+            <span className="text-xs font-medium text-slate-500">Method</span>
+            <select
+              name="method"
+              className="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-500"
+            >
+              <option value="">—</option>
+              <option value="upi">UPI</option>
+              <option value="cash">Cash</option>
+              <option value="bank">Bank transfer</option>
+              <option value="card">Card</option>
+              <option value="other">Other</option>
+            </select>
+          </label>
+          <label className="flex items-center gap-2 pb-2 text-sm">
+            <input type="checkbox" name="markPaid" defaultChecked className="h-4 w-4 rounded border-slate-300" />
+            Mark paid now
+          </label>
+          <button className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
+            Record payment
+          </button>
+        </form>
+
+        {store!.payments.length === 0 ? (
+          <p className="mt-4 text-sm text-slate-400">No payments recorded yet.</p>
+        ) : (
+          <ul className="mt-4 divide-y divide-slate-100">
+            {store!.payments.map((p) => (
+              <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
+                <div className="flex items-center gap-3">
+                  <span
+                    className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                      p.paidAt ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"
+                    }`}
+                  >
+                    {p.paidAt ? "Paid" : "Due"}
+                  </span>
+                  <span className="font-semibold text-slate-800">{p.periodMonth}</span>
+                  <span className="text-slate-600">{inr(p.amount)}</span>
+                  {p.method && <span className="text-slate-400">· {p.method}</span>}
+                  {p.paidAt && (
+                    <span className="text-slate-400">· {p.paidAt.toLocaleDateString("en-IN")}</span>
+                  )}
+                </div>
+                <div className="flex items-center gap-3">
+                  <form action={togglePaymentPaidAction}>
+                    <input type="hidden" name="paymentId" value={p.id} />
+                    <input type="hidden" name="storeId" value={store!.id} />
+                    <button className="font-medium text-slate-600 hover:underline">
+                      {p.paidAt ? "Mark due" : "Mark paid"}
+                    </button>
+                  </form>
+                  <form action={removePaymentAction}>
+                    <input type="hidden" name="paymentId" value={p.id} />
+                    <input type="hidden" name="storeId" value={store!.id} />
+                    <button className="font-medium text-red-600 hover:underline">Remove</button>
+                  </form>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {/* Danger zone */}
+      <section className="rounded-xl border border-red-200 bg-red-50/40 p-6">
+        <h2 className="font-semibold text-red-700">Delete store</h2>
+        <p className="mt-1 text-sm text-slate-600">
+          Permanently removes the store, its owner login and all data (stock,
+          products, payments). This cannot be undone. Type the store name to confirm.
+        </p>
+        <form action={adminDeleteStoreAction} className="mt-4 flex flex-wrap items-end gap-3">
+          <input type="hidden" name="storeId" value={store!.id} />
+          <input
+            name="confirm"
+            placeholder={store!.name}
+            className="rounded-lg border border-red-300 px-3 py-2 text-sm outline-none focus:border-red-500"
+          />
+          <button className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700">
+            Delete store
+          </button>
+        </form>
+      </section>
+    </div>
+  );
+}

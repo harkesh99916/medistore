@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { createSession, destroySession, getSession } from "@/lib/auth";
+import { createSession, destroySession, getSession, requireAdmin } from "@/lib/auth";
 import { MAX_PHOTO_BYTES, isAllowedPhotoMime } from "@/lib/photo";
 import { sendReminderForStore } from "@/lib/reminders";
 import { rateLimit } from "@/lib/ratelimit";
@@ -30,21 +30,29 @@ function slugify(s: string): string {
   );
 }
 
-export async function signupAction(formData: FormData) {
+/**
+ * Admin-only: create a store and the owner login that manages it. Public
+ * self-signup has been removed — only the admin reaches this. The owner then
+ * logs in to fill licence/pharmacist/stock details.
+ */
+export async function adminCreateStoreAction(formData: FormData) {
+  await requireAdmin();
+
   const email = String(formData.get("email") || "").trim().toLowerCase();
   const password = String(formData.get("password") || "");
   const storeName = String(formData.get("storeName") || "").trim();
+  const monthlyFee = parseNum(formData.get("monthlyFee")) ?? 500;
 
   if (!email || !password || !storeName) {
-    redirect("/signup?error=missing");
+    redirect("/admin/stores/new?error=missing");
   }
   if (password.length < 6) {
-    redirect("/signup?error=weak");
+    redirect("/admin/stores/new?error=weak");
   }
 
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) {
-    redirect("/signup?error=exists");
+    redirect("/admin/stores/new?error=exists");
   }
 
   let slug = slugify(storeName);
@@ -54,29 +62,28 @@ export async function signupAction(formData: FormData) {
 
   const passwordHash = await bcrypt.hash(password, 10);
 
-  // Create the store and user atomically: if the user insert fails (e.g. a
-  // concurrent signup already took this email), the store is rolled back too
-  // instead of being left orphaned.
-  let created: { userId: string; storeId: string };
+  // Create the store and its owner user atomically; roll back the store if the
+  // user insert loses a race on the email.
+  let storeId: string;
   try {
-    created = await prisma.$transaction(async (tx) => {
+    storeId = await prisma.$transaction(async (tx) => {
       const store = await tx.store.create({
-        data: { slug, name: storeName, licenceNumbers: "", licenceHolder: "", address: "" },
+        data: { slug, name: storeName, licenceNumbers: "", licenceHolder: "", address: "", monthlyFee },
       });
-      const user = await tx.user.create({
+      await tx.user.create({
         data: { email, password: passwordHash, storeId: store.id },
       });
-      return { userId: user.id, storeId: store.id };
+      return store.id;
     });
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
-      redirect("/signup?error=exists");
+      redirect("/admin/stores/new?error=exists");
     }
     throw e;
   }
 
-  await createSession(created);
-  redirect("/dashboard");
+  revalidatePath("/admin");
+  redirect(`/admin/stores/${storeId}?created=1`);
 }
 
 export async function loginAction(formData: FormData) {
@@ -95,11 +102,22 @@ export async function loginAction(formData: FormData) {
   }
 
   const user = await prisma.user.findUnique({ where: { email } });
-  if (!user || !user.storeId || !(await bcrypt.compare(password, user.password))) {
+  if (!user || !(await bcrypt.compare(password, user.password))) {
     redirect("/login?error=invalid");
   }
 
-  await createSession({ userId: user!.id, storeId: user!.storeId! });
+  // The single admin account owns no store and lands on the admin panel.
+  if (user!.isAdmin) {
+    await createSession({ userId: user!.id, storeId: "", isAdmin: true });
+    redirect("/admin");
+  }
+
+  if (!user!.storeId) {
+    // A non-admin with no store has nothing to manage.
+    redirect("/login?error=invalid");
+  }
+
+  await createSession({ userId: user!.id, storeId: user!.storeId!, isAdmin: false });
   redirect("/dashboard");
 }
 
@@ -627,4 +645,129 @@ export async function deleteAccountAction(formData: FormData) {
 
   await destroySession();
   redirect("/login?deleted=1");
+}
+
+/* ========================================================================== */
+/* Admin panel — store management + manual payment ledger (admin-only)        */
+/* ========================================================================== */
+
+/** Current month as "YYYY-MM" (server local time). */
+function currentPeriodMonth(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+/** Admin: publish / unpublish a store and update its monthly fee. */
+export async function adminUpdateStoreAction(formData: FormData) {
+  await requireAdmin();
+  const storeId = String(formData.get("storeId") || "");
+  if (!storeId) redirect("/admin");
+
+  const published = formData.get("published") === "on";
+  const monthlyFee = parseNum(formData.get("monthlyFee"));
+
+  await prisma.store.update({
+    where: { id: storeId },
+    data: {
+      published,
+      ...(monthlyFee != null ? { monthlyFee } : {}),
+    },
+  });
+
+  revalidatePath("/admin");
+  revalidatePath(`/admin/stores/${storeId}`);
+  redirect(`/admin/stores/${storeId}?saved=1`);
+}
+
+/**
+ * Admin: permanently delete a store, its owner login and all child rows.
+ * Requires typing the exact store name to confirm.
+ */
+export async function adminDeleteStoreAction(formData: FormData) {
+  await requireAdmin();
+  const storeId = String(formData.get("storeId") || "");
+  if (!storeId) redirect("/admin");
+
+  const store = await prisma.store.findUnique({ where: { id: storeId }, select: { name: true } });
+  if (!store) redirect("/admin");
+
+  const confirm = String(formData.get("confirm") || "").trim();
+  if (confirm !== store!.name.trim()) {
+    redirect(`/admin/stores/${storeId}?error=delconfirm`);
+  }
+
+  // Children (pharmacist, stock, products, payments, imports, logs, uploads)
+  // cascade; the owner User has no cascade, so remove it first.
+  await prisma.$transaction([
+    prisma.user.deleteMany({ where: { storeId } }),
+    prisma.store.delete({ where: { id: storeId } }),
+  ]);
+
+  revalidatePath("/admin");
+  redirect("/admin?deleted=1");
+}
+
+/** Admin: record a payment against a store (paid now, or left due). */
+export async function addPaymentAction(formData: FormData) {
+  await requireAdmin();
+  const storeId = String(formData.get("storeId") || "");
+  if (!storeId) redirect("/admin");
+
+  const store = await prisma.store.findUnique({ where: { id: storeId }, select: { monthlyFee: true } });
+  if (!store) redirect("/admin");
+
+  const periodMonth = String(formData.get("periodMonth") || "").trim() || currentPeriodMonth();
+  const amount = parseNum(formData.get("amount")) ?? store!.monthlyFee;
+  const method = String(formData.get("method") || "").trim() || null;
+  const note = String(formData.get("note") || "").trim() || null;
+  const markPaid = formData.get("markPaid") === "on";
+
+  await prisma.payment.create({
+    data: {
+      storeId,
+      periodMonth,
+      amount,
+      method,
+      note,
+      paidAt: markPaid ? new Date() : null,
+    },
+  });
+
+  revalidatePath("/admin");
+  revalidatePath(`/admin/stores/${storeId}`);
+  redirect(`/admin/stores/${storeId}?paid=1`);
+}
+
+/** Admin: flip a payment between paid and due. */
+export async function togglePaymentPaidAction(formData: FormData) {
+  await requireAdmin();
+  const paymentId = String(formData.get("paymentId") || "");
+  const storeId = String(formData.get("storeId") || "");
+  if (!paymentId || !storeId) redirect("/admin");
+
+  const payment = await prisma.payment.findFirst({ where: { id: paymentId, storeId } });
+  if (!payment) redirect(`/admin/stores/${storeId}`);
+
+  await prisma.payment.update({
+    where: { id: paymentId },
+    data: { paidAt: payment!.paidAt ? null : new Date() },
+  });
+
+  revalidatePath("/admin");
+  revalidatePath(`/admin/stores/${storeId}`);
+  redirect(`/admin/stores/${storeId}`);
+}
+
+/** Admin: delete a payment record. */
+export async function removePaymentAction(formData: FormData) {
+  await requireAdmin();
+  const paymentId = String(formData.get("paymentId") || "");
+  const storeId = String(formData.get("storeId") || "");
+  if (!paymentId || !storeId) redirect("/admin");
+
+  await prisma.payment.deleteMany({ where: { id: paymentId, storeId } });
+
+  revalidatePath("/admin");
+  revalidatePath(`/admin/stores/${storeId}`);
+  redirect(`/admin/stores/${storeId}?premoved=1`);
 }

@@ -23,9 +23,8 @@ export type TemplateData = {
   stockItems: StockRow[];
   fresh: boolean;
   stockLabel: string;
-  /** A storefront cover photo is already shown above the template (page.tsx).
-   * Templates with a large hero photo skip theirs to avoid two stacked images. */
-  hasShopImage?: boolean;
+  /** Storefront cover photo, rendered as a faded background behind the hero. */
+  shopImageSrc?: string | null;
   /** Gallery-preview mode: render with no client components (no search box,
    * static carousel) so the preview iframe does no React hydration. */
   preview?: boolean;
@@ -54,6 +53,33 @@ export function isTemplateKey(v: string | undefined | null): v is TemplateKey {
 function Photo({ src, alt, className }: { src: string; alt: string; className: string }) {
   // eslint-disable-next-line @next/next/no-img-element
   return <img src={src} alt={alt} className={className} />;
+}
+
+/**
+ * Storefront photo as a faded background behind a hero. `tone` matches the
+ * hero's base so the overlaid text stays readable: "light" keeps dark text on a
+ * whitened photo, "dark" keeps white text on a darkened photo. The host hero
+ * section must be `relative overflow-hidden`, with its content in `relative z-10`.
+ */
+function HeroBg({ src, tone }: { src?: string | null; tone: "light" | "dark" }) {
+  if (!src) return null;
+  return (
+    <div className="pointer-events-none absolute inset-0 z-0">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={src}
+        alt=""
+        className={`h-full w-full object-cover ${tone === "light" ? "opacity-20" : "opacity-40"}`}
+      />
+      <div
+        className={
+          tone === "light"
+            ? "absolute inset-0 bg-gradient-to-b from-white/60 via-white/75 to-white"
+            : "absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/70 to-slate-950/50"
+        }
+      />
+    </div>
+  );
 }
 
 const kind = (isHospital: boolean) => (isHospital ? "Hospital Pharmacy" : "Retail Pharmacy");
@@ -115,8 +141,9 @@ function Classic(d: TemplateData) {
   return (
     <>
       {/* HERO */}
-      <section className="border-b border-slate-100 bg-gradient-to-b from-emerald-50/70 to-white">
-        <div className="mx-auto grid max-w-6xl items-center gap-12 px-6 py-14 lg:grid-cols-2 lg:py-20">
+      <section className="relative overflow-hidden border-b border-slate-100 bg-gradient-to-b from-emerald-50/70 to-white">
+        <HeroBg src={d.shopImageSrc} tone="light" />
+        <div className="relative z-10 mx-auto grid max-w-6xl items-center gap-12 px-6 py-14 lg:grid-cols-2 lg:py-20">
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700">
               <Icon name="shield" className="h-3.5 w-3.5" /> UP FSDA-Verified {kind(d.isHospital)}
@@ -143,7 +170,7 @@ function Classic(d: TemplateData) {
           <div className="relative">
             <div className="pointer-events-none absolute -inset-4 rounded-3xl bg-emerald-200/30 blur-2xl" />
             <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
-              {d.photoSrc && !d.hasShopImage ? (
+              {d.photoSrc ? (
                 <Photo src={d.photoSrc} alt={d.name} className="h-52 w-full object-cover" />
               ) : (
                 <div className="flex h-52 w-full items-center justify-center bg-gradient-to-br from-emerald-500 to-teal-500 text-white">
@@ -295,6 +322,7 @@ function Modern(d: TemplateData) {
     <>
       {/* HERO (full-bleed gradient) */}
       <section className="relative overflow-hidden bg-gradient-to-br from-emerald-600 via-emerald-600 to-teal-500 text-white">
+        <HeroBg src={d.shopImageSrc} tone="dark" />
         <div className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-white/10 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-24 -left-16 h-72 w-72 rounded-full bg-teal-300/20 blur-3xl" />
         <div className="relative mx-auto max-w-6xl px-6 py-20 lg:py-28">
@@ -523,7 +551,9 @@ function Bold(d: TemplateData) {
     <>
       {/* HERO (dark, full-bleed, photo cover) */}
       <section className="relative overflow-hidden bg-slate-900 text-white">
-        {d.photoSrc && !d.hasShopImage && <Photo src={d.photoSrc} alt="" className="absolute inset-0 h-full w-full object-cover opacity-30" />}
+        {(d.shopImageSrc ?? d.photoSrc) && (
+          <Photo src={(d.shopImageSrc ?? d.photoSrc)!} alt="" className="absolute inset-0 h-full w-full object-cover opacity-30" />
+        )}
         <div className="absolute inset-0 bg-gradient-to-tr from-slate-900 via-slate-900/85 to-emerald-900/40" />
         <div className="relative mx-auto max-w-6xl px-6 py-24 lg:py-32">
           <span className="inline-block bg-emerald-400 px-3 py-1 text-xs font-black uppercase tracking-wider text-slate-900">{kind(d.isHospital)} · UP FSDA</span>
@@ -636,8 +666,9 @@ function Clinical(d: TemplateData) {
   return (
     <>
       {/* HERO */}
-      <section className="border-b border-sky-100 bg-gradient-to-b from-sky-50 to-white">
-        <div className="mx-auto grid max-w-6xl items-center gap-10 px-6 py-16 lg:grid-cols-2">
+      <section className="relative overflow-hidden border-b border-sky-100 bg-gradient-to-b from-sky-50 to-white">
+        <HeroBg src={d.shopImageSrc} tone="light" />
+        <div className="relative z-10 mx-auto grid max-w-6xl items-center gap-10 px-6 py-16 lg:grid-cols-2">
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-100 px-3 py-1 text-xs font-semibold text-sky-700">
               <Icon name="cross" className="h-3.5 w-3.5" /> UP FSDA Public Disclosure

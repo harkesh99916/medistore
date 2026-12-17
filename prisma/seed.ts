@@ -62,9 +62,33 @@ async function seedDemoStore() {
   console.log("  Login:       demo@medistore.in / demo1234");
 }
 
+/**
+ * Create (or refresh the password of) the single admin account. The admin owns
+ * no store and reaches /admin. Credentials come from env so they're never in the
+ * repo: ADMIN_EMAIL (default harkesh99916@gmail.com) + ADMIN_PASSWORD.
+ */
+async function seedAdmin() {
+  const email = (process.env.ADMIN_EMAIL || "harkesh99916@gmail.com").trim().toLowerCase();
+  const rawPassword = process.env.ADMIN_PASSWORD;
+
+  if (!rawPassword) {
+    console.log("ADMIN_PASSWORD not set — skipping admin seed. Set ADMIN_EMAIL/ADMIN_PASSWORD to create the admin.");
+    return;
+  }
+
+  const password = await bcrypt.hash(rawPassword, 10);
+  await prisma.user.upsert({
+    where: { email },
+    update: { password, isAdmin: true, storeId: null },
+    create: { email, password, isAdmin: true },
+  });
+  console.log(`Admin account ready: ${email}`);
+}
+
 async function main() {
   await seedMedicineCatalogue(prisma);
   await seedDemoStore();
+  await seedAdmin();
 }
 
 main()

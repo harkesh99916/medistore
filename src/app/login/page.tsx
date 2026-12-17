@@ -43,8 +43,8 @@ export default async function LoginPage({
 
       <p className="mt-6 text-sm text-slate-500">
         No account?{" "}
-        <Link href="/signup" className="font-semibold text-emerald-600 hover:underline">
-          Create one
+        <Link href="/#contact" className="font-semibold text-emerald-600 hover:underline">
+          Get in touch to get set up
         </Link>
       </p>
     </main>

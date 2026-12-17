@@ -10,6 +10,7 @@ export default async function DashboardLayout({
 }) {
   const session = await getSession();
   if (!session) redirect("/login");
+  if (session.isAdmin) redirect("/admin");
 
   return (
     <div className="mx-auto max-w-5xl px-6 py-8">

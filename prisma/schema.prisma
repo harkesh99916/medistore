@@ -13,6 +13,7 @@ model User {
   id        String   @id @default(cuid())
   email     String   @unique
   password  String
+  isAdmin   Boolean  @default(false) // the single operator; has no store, reaches /admin
   storeId   String?  @unique
   store     Store?   @relation(fields: [storeId], references: [id])
   createdAt DateTime @default(now())
@@ -29,6 +30,7 @@ model Store {
   isHospital     Boolean @default(false)
   published      Boolean @default(false)
   template       String  @default("classic") // public-page design: classic|modern|minimal|bold|clinical
+  monthlyFee     Float   @default(500) // ₹ the admin bills this store each month
 
   stockUpdatedAt DateTime? // last time stock was added/edited/confirmed (weekly-freshness source)
 
@@ -48,6 +50,7 @@ model Store {
   reminderLogs ReminderLog[]
   importJobs   ImportJob[]
   products     Product[]
+  payments     Payment[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -63,6 +66,22 @@ model ReminderLog {
   status    String // "sent" | "dryrun" | "failed"
   detail    String?  @db.Text
   createdAt DateTime @default(now())
+
+  @@index([storeId])
+}
+
+// Manual payment ledger the admin keeps per store (₹500/month SaaS fee). No
+// online gateway — the admin records each payment and marks it paid or due.
+model Payment {
+  id          String    @id @default(cuid())
+  storeId     String
+  store       Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  amount      Float     @default(500)
+  periodMonth String // "YYYY-MM" the payment covers
+  method      String? // "cash" | "upi" | "bank" | "card" | "other"
+  note        String?   @db.Text
+  paidAt      DateTime? // null = recorded but still due
+  createdAt   DateTime  @default(now())
 
   @@index([storeId])
 }

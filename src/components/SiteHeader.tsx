@@ -28,10 +28,10 @@ export function SiteHeader() {
             Log in
           </Link>
           <Link
-            href="/signup"
+            href="/#contact"
             className="whitespace-nowrap rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700 sm:px-4"
           >
-            Create website
+            Get started
           </Link>
         </nav>
       </div>
