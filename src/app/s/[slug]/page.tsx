@@ -103,6 +103,10 @@ export default async function StorePublicPage({
       quantity: i.quantity,
     })),
     fresh,
+    // When a storefront cover photo is shown above the template, templates that
+    // use a large hero photo fall back to their branded placeholder to avoid two
+    // big stacked images.
+    hasShopImage: !!shopSrc,
     stockLabel: store.stockUpdatedAt
       ? `Last updated ${relativeDays(store.stockUpdatedAt)} — ${formatDateIST(store.stockUpdatedAt)}`
       : "Stock not yet added",
@@ -122,18 +126,15 @@ export default async function StorePublicPage({
           inner max-w-6xl content), so it reads like a real website. */}
       <main>
         {shopSrc && (
-          <section className="relative">
+          <section>
+            {/* Storefront cover photo. The store name is NOT overlaid here — each
+                template's hero renders it as the single <h1> right below. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={shopSrc}
               alt={`${store.name} storefront`}
               className="h-56 w-full object-cover sm:h-72 lg:h-80"
             />
-            <div className="absolute inset-0 flex items-end bg-gradient-to-t from-black/60 to-transparent">
-              <div className="mx-auto w-full max-w-6xl px-6 pb-6">
-                <h2 className="text-2xl font-bold text-white drop-shadow sm:text-3xl">{store.name}</h2>
-              </div>
-            </div>
           </section>
         )}
         {renderTemplate(template, data)}

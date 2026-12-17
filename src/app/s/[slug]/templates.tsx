@@ -23,6 +23,9 @@ export type TemplateData = {
   stockItems: StockRow[];
   fresh: boolean;
   stockLabel: string;
+  /** A storefront cover photo is already shown above the template (page.tsx).
+   * Templates with a large hero photo skip theirs to avoid two stacked images. */
+  hasShopImage?: boolean;
   /** Gallery-preview mode: render with no client components (no search box,
    * static carousel) so the preview iframe does no React hydration. */
   preview?: boolean;
@@ -140,7 +143,7 @@ function Classic(d: TemplateData) {
           <div className="relative">
             <div className="pointer-events-none absolute -inset-4 rounded-3xl bg-emerald-200/30 blur-2xl" />
             <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
-              {d.photoSrc ? (
+              {d.photoSrc && !d.hasShopImage ? (
                 <Photo src={d.photoSrc} alt={d.name} className="h-52 w-full object-cover" />
               ) : (
                 <div className="flex h-52 w-full items-center justify-center bg-gradient-to-br from-emerald-500 to-teal-500 text-white">
@@ -520,7 +523,7 @@ function Bold(d: TemplateData) {
     <>
       {/* HERO (dark, full-bleed, photo cover) */}
       <section className="relative overflow-hidden bg-slate-900 text-white">
-        {d.photoSrc && <Photo src={d.photoSrc} alt="" className="absolute inset-0 h-full w-full object-cover opacity-30" />}
+        {d.photoSrc && !d.hasShopImage && <Photo src={d.photoSrc} alt="" className="absolute inset-0 h-full w-full object-cover opacity-30" />}
         <div className="absolute inset-0 bg-gradient-to-tr from-slate-900 via-slate-900/85 to-emerald-900/40" />
         <div className="relative mx-auto max-w-6xl px-6 py-24 lg:py-32">
           <span className="inline-block bg-emerald-400 px-3 py-1 text-xs font-black uppercase tracking-wider text-slate-900">{kind(d.isHospital)} · UP FSDA</span>
