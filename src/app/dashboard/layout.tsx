@@ -33,6 +33,9 @@ export default async function DashboardLayout({
             <Link href="/dashboard/reminders" className="hover:text-emerald-600">
               Reminders
             </Link>
+            <Link href="/account/password" className="hover:text-emerald-600">
+              Password
+            </Link>
           </nav>
         </div>
         <form action={logoutAction}>

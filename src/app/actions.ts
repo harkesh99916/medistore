@@ -126,6 +126,39 @@ export async function logoutAction() {
   redirect("/login");
 }
 
+/**
+ * Change the signed-in user's password (admin or store owner). Requires the
+ * current password; the new one must be at least 6 chars and confirmed.
+ */
+export async function changePasswordAction(formData: FormData) {
+  const session = await getSession();
+  if (!session) redirect("/login");
+
+  const current = String(formData.get("current") || "");
+  const next = String(formData.get("new") || "");
+  const confirm = String(formData.get("confirm") || "");
+  const back = "/account/password";
+
+  if (!current || !next) redirect(`${back}?error=missing`);
+  if (next.length < 6) redirect(`${back}?error=weak`);
+  if (next !== confirm) redirect(`${back}?error=mismatch`);
+
+  const user = await prisma.user.findUnique({ where: { id: session!.userId } });
+  if (!user || !(await bcrypt.compare(current, user.password))) {
+    redirect(`${back}?error=wrong`);
+  }
+  if (await bcrypt.compare(next, user!.password)) {
+    redirect(`${back}?error=same`);
+  }
+
+  await prisma.user.update({
+    where: { id: session!.userId },
+    data: { password: await bcrypt.hash(next, 10) },
+  });
+
+  redirect(`${back}?ok=1`);
+}
+
 export async function updateStoreAction(formData: FormData) {
   const session = await getSession();
   if (!session) redirect("/login");

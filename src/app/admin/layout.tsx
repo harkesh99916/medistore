@@ -30,6 +30,9 @@ export default async function AdminLayout({
             <Link href="/admin/stores/new" className="hover:text-emerald-600">
               New store
             </Link>
+            <Link href="/account/password" className="hover:text-emerald-600">
+              Password
+            </Link>
           </nav>
         </div>
         <form action={logoutAction}>
