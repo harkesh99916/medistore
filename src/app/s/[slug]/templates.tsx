@@ -69,12 +69,12 @@ function HeroBg({ src, tone }: { src?: string | null; tone: "light" | "dark" }) 
       <img
         src={src}
         alt=""
-        className={`h-full w-full object-cover ${tone === "light" ? "opacity-20" : "opacity-40"}`}
+        className={`h-full w-full object-cover ${tone === "light" ? "opacity-100" : "opacity-40"}`}
       />
       <div
         className={
           tone === "light"
-            ? "absolute inset-0 bg-gradient-to-b from-white/60 via-white/75 to-white"
+            ? "absolute inset-0 bg-gradient-to-br from-white/85 via-white/70 to-white/60"
             : "absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/70 to-slate-950/50"
         }
       />
