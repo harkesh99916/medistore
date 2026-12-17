@@ -32,6 +32,11 @@ model Store {
 
   stockUpdatedAt DateTime? // last time stock was added/edited/confirmed (weekly-freshness source)
 
+  // Storefront/shop cover photo shown as a hero banner on the public page.
+  shopImageUrl  String? @db.Text // external image URL
+  shopImageData Bytes?  @db.LongBlob // uploaded image bytes (served via /api/shop-photo/[storeId])
+  shopImageMime String? // content-type of the uploaded shop image
+
   whatsappNumber String? // number to receive weekly reminders
   whatsappOptIn  Boolean   @default(true)
   lastReminderAt DateTime?

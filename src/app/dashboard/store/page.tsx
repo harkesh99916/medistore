@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { updateStoreAction, deleteAccountAction } from "@/app/actions";
-import { pharmacistPhotoSrc } from "@/lib/photo";
+import { pharmacistPhotoSrc, shopImageSrc } from "@/lib/photo";
 
 export const dynamic = "force-dynamic";
 
@@ -41,6 +41,7 @@ export default async function StoreDetailsPage({
 
   const p = store.pharmacist;
   const photoSrc = pharmacistPhotoSrc(store.id, p, store.updatedAt.getTime());
+  const shopSrc = shopImageSrc(store.id, store, store.updatedAt.getTime());
 
   return (
     <div className="max-w-2xl space-y-6">
@@ -120,6 +121,47 @@ export default async function StoreDetailsPage({
               />
             </details>
           </div>
+        </Section>
+
+        <Section title="Storefront photo">
+          <p className="text-sm text-slate-500">
+            A photo of your shop, shown as a banner at the top of your public page.
+          </p>
+          <div className="flex items-start gap-4">
+            {shopSrc ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={shopSrc}
+                alt="Current storefront photo"
+                className="h-20 w-32 rounded-lg object-cover ring-1 ring-slate-200"
+              />
+            ) : (
+              <div className="flex h-20 w-32 items-center justify-center rounded-lg bg-slate-100 text-xs text-slate-400">
+                No photo
+              </div>
+            )}
+            <div className="flex-1 space-y-2">
+              <input type="file" name="shopImageFile" accept="image/*" className="block w-full text-sm" />
+              <p className="text-xs text-slate-400">
+                Upload a JPG/PNG under 2 MB. Leave empty to keep the current photo.
+              </p>
+              {shopSrc && (
+                <label className="flex items-center gap-2 text-xs text-slate-500">
+                  <input type="checkbox" name="removeShopImage" className="h-4 w-4 rounded border-slate-300" />
+                  Remove current photo
+                </label>
+              )}
+            </div>
+          </div>
+          <details className="text-xs text-slate-400">
+            <summary className="cursor-pointer">Or use an external image URL</summary>
+            <input
+              name="shopImageUrl"
+              defaultValue={store.shopImageUrl ?? ""}
+              placeholder="https://..."
+              className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-500"
+            />
+          </details>
         </Section>
 
         <Section title="Settings">

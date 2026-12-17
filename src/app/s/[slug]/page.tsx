@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { relativeDays, formatDateIST, stockIsFresh } from "@/lib/compliance";
-import { pharmacistPhotoSrc } from "@/lib/photo";
+import { pharmacistPhotoSrc, shopImageSrc } from "@/lib/photo";
 import { digitsOnly } from "@/lib/whatsapp";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -70,6 +70,7 @@ export default async function StorePublicPage({
     imageVersion: p.updatedAt.getTime(),
   }));
   const orderDigits = digitsOnly(store.whatsappNumber || store.phone || "") || null;
+  const shopSrc = shopImageSrc(store.id, store, store.updatedAt.getTime());
   const isPreview = preview === "1";
 
   // `?t=<template>` previews any design without changing the saved choice.
@@ -120,6 +121,21 @@ export default async function StorePublicPage({
       {/* Each template manages its own section widths (full-bleed bands with
           inner max-w-6xl content), so it reads like a real website. */}
       <main>
+        {shopSrc && (
+          <section className="relative">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={shopSrc}
+              alt={`${store.name} storefront`}
+              className="h-56 w-full object-cover sm:h-72 lg:h-80"
+            />
+            <div className="absolute inset-0 flex items-end bg-gradient-to-t from-black/60 to-transparent">
+              <div className="mx-auto w-full max-w-6xl px-6 pb-6">
+                <h2 className="text-2xl font-bold text-white drop-shadow sm:text-3xl">{store.name}</h2>
+              </div>
+            </div>
+          </section>
+        )}
         {renderTemplate(template, data)}
         {catalogProducts.length > 0 && (
           <section className="border-t border-slate-100 bg-slate-50">

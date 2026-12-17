@@ -139,6 +139,37 @@ export async function updateStoreAction(formData: FormData) {
     photoFields.photoMime = file.type;
   }
 
+  // --- storefront/shop cover photo handling ------------------------------
+  const removeShopImage = formData.get("removeShopImage") === "on";
+  const shopImageUrlInput = String(formData.get("shopImageUrl") || "").trim() || null;
+  const shopFile = formData.get("shopImageFile") as File | null;
+
+  const shopFields: {
+    shopImageData?: Uint8Array<ArrayBuffer> | null;
+    shopImageMime?: string | null;
+    shopImageUrl?: string | null;
+  } = {};
+
+  if (removeShopImage) {
+    shopFields.shopImageData = null;
+    shopFields.shopImageMime = null;
+  }
+
+  if (shopFile && shopFile.size > 0) {
+    if (!isAllowedPhotoMime(shopFile.type)) {
+      redirect("/dashboard/store?error=phototype");
+    }
+    if (shopFile.size > MAX_PHOTO_BYTES) {
+      redirect("/dashboard/store?error=photosize");
+    }
+    const buffer = await shopFile.arrayBuffer();
+    const bytes = new Uint8Array(buffer.byteLength);
+    bytes.set(new Uint8Array(buffer));
+    shopFields.shopImageData = bytes;
+    shopFields.shopImageMime = shopFile.type;
+  }
+  shopFields.shopImageUrl = removeShopImage ? null : shopImageUrlInput;
+
   const TEMPLATE_KEYS = ["classic", "modern", "minimal", "bold", "clinical"];
   const templateInput = String(formData.get("template") || "").trim();
   const template = TEMPLATE_KEYS.includes(templateInput) ? templateInput : "classic";
@@ -154,6 +185,7 @@ export async function updateStoreAction(formData: FormData) {
       isHospital: formData.get("isHospital") === "on",
       published: formData.get("published") === "on",
       template,
+      ...shopFields,
     },
   });
 

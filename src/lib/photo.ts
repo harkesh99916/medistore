@@ -36,6 +36,28 @@ export function pharmacistPhotoSrc(
   return null;
 }
 
+export type ShopImageInfo = {
+  shopImageMime: string | null;
+  shopImageUrl: string | null;
+};
+
+/**
+ * Resolve the <img src> for a store's storefront/shop cover photo. An uploaded
+ * image (served via /api/shop-photo) takes precedence over a pasted external URL.
+ */
+export function shopImageSrc(
+  storeId: string,
+  s: ShopImageInfo | null | undefined,
+  version?: number,
+): string | null {
+  if (!s) return null;
+  if (s.shopImageMime) {
+    return `/api/shop-photo/${storeId}${version ? `?v=${version}` : ""}`;
+  }
+  if (s.shopImageUrl && s.shopImageUrl.trim()) return s.shopImageUrl.trim();
+  return null;
+}
+
 export type ProductImageInfo = {
   imageMime: string | null;
   imageUrl: string | null;
