@@ -76,15 +76,17 @@ function HeroBg({ src, tone }: { src?: string | null; tone: "light" | "dark" }) 
     <div className="pointer-events-none absolute inset-0 z-0">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={src} alt="" className="h-full w-full object-cover" />
-      {/* Readability scrim — light enough that the photo clearly replaces the
-          hero's flat colour, while the overlaid text stays legible. */}
-      <div
-        className={
-          tone === "light"
-            ? "absolute inset-0 bg-gradient-to-br from-white/78 via-white/60 to-white/45"
-            : "absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/55 to-slate-950/35"
-        }
-      />
+      {/* Readability scrim — heaviest on the left where the hero text sits (so
+          lettering on a shop signboard can't compete with the headline), and
+          clear on the right so the photo still replaces the flat colour. */}
+      {tone === "light" ? (
+        <div className="absolute inset-0 bg-gradient-to-r from-white/92 via-white/80 to-white/35" />
+      ) : (
+        <>
+          <div className="absolute inset-0 bg-slate-950/45" />
+          <div className="absolute inset-0 bg-gradient-to-r from-slate-950/60 via-slate-950/25 to-transparent" />
+        </>
+      )}
     </div>
   );
 }
