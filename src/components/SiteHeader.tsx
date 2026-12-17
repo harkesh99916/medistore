@@ -1,7 +1,13 @@
 import Link from "next/link";
+import { getSession } from "@/lib/auth";
+import { logoutAction } from "@/app/actions";
 
-/** Shared top navigation used across the public site (home, gallery, store pages). */
-export function SiteHeader() {
+/** Shared top navigation used across the public site (home, gallery, store pages).
+ * Session-aware: a signed-in user sees a link to their dashboard/admin and a
+ * Log out button instead of the Log in / Get started calls-to-action. */
+export async function SiteHeader() {
+  const session = await getSession();
+
   return (
     <header className="sticky top-0 z-20 border-b border-slate-200 bg-slate-50/80 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
@@ -21,18 +27,36 @@ export function SiteHeader() {
           >
             Designs
           </Link>
-          <Link
-            href="/login"
-            className="whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 sm:px-4"
-          >
-            Log in
-          </Link>
-          <Link
-            href="/#contact"
-            className="whitespace-nowrap rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700 sm:px-4"
-          >
-            Get started
-          </Link>
+          {session ? (
+            <>
+              <Link
+                href={session.isAdmin ? "/admin" : "/dashboard"}
+                className="whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 sm:px-4"
+              >
+                {session.isAdmin ? "Admin" : "Dashboard"}
+              </Link>
+              <form action={logoutAction}>
+                <button className="whitespace-nowrap rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700 sm:px-4">
+                  Log out
+                </button>
+              </form>
+            </>
+          ) : (
+            <>
+              <Link
+                href="/login"
+                className="whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 sm:px-4"
+              >
+                Log in
+              </Link>
+              <Link
+                href="/#contact"
+                className="whitespace-nowrap rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700 sm:px-4"
+              >
+                Get started
+              </Link>
+            </>
+          )}
         </nav>
       </div>
     </header>
