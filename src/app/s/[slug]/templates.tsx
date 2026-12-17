@@ -30,7 +30,7 @@ export type TemplateData = {
   preview?: boolean;
 };
 
-export type TemplateKey = "classic" | "modern" | "minimal" | "bold" | "clinical";
+export type TemplateKey = "classic" | "modern" | "minimal" | "bold" | "clinical" | "warm" | "royal";
 
 export const TEMPLATES: { key: TemplateKey; label: string; description: string }[] = [
   { key: "classic", label: "Classic", description: "Trustworthy local-pharmacy site: hero, highlights, about, stock, visit-us." },
@@ -38,6 +38,8 @@ export const TEMPLATES: { key: TemplateKey; label: string; description: string }
   { key: "minimal", label: "Minimal", description: "Airy editorial site — centred, lots of whitespace, pure typography." },
   { key: "bold", label: "Bold", description: "Dramatic dark brand site with a photo cover and a big stats band." },
   { key: "clinical", label: "Clinical", description: "Clean blue healthcare site with patient-info cards and a tidy register." },
+  { key: "warm", label: "Warm", description: "Friendly neighbourhood-apothecary site in warm amber & rose tones." },
+  { key: "royal", label: "Royal", description: "Premium deep indigo-violet brand site with a glowing gradient hero." },
 ];
 
 export const TEMPLATE_KEYS = TEMPLATES.map((t) => t.key);
@@ -808,6 +810,284 @@ function ClinicalCard({ title, rows }: { title: string; rows: [string, string][]
   );
 }
 
+/* ========================================================================== */
+/* 6. WARM — friendly neighbourhood apothecary, warm amber & rose tones        */
+/* ========================================================================== */
+
+function Warm(d: TemplateData) {
+  const features: { icon: IconName; title: string; body: string }[] = [
+    { icon: "pill", title: "Everyday medicines", body: "Prescription and daily-need medicines, kept in genuine, fresh stock." },
+    { icon: "badge", title: "A pharmacist who knows you", body: d.pharmacistName ? `${d.pharmacistName} is here to help and advise.` : "A registered pharmacist on hand to help and advise." },
+    { icon: "shield", title: "Licensed & open", body: "Our UP FSDA licence and pharmacist details are on this page for anyone to see." },
+  ];
+  return (
+    <>
+      {/* HERO */}
+      <section className="relative overflow-hidden border-b border-amber-100 bg-gradient-to-b from-amber-50 via-orange-50/60 to-white">
+        <HeroBg src={d.shopImageSrc} tone="light" />
+        <div className="relative z-10 mx-auto max-w-6xl px-6 py-16 lg:py-24">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
+            <Icon name="shield" className="h-3.5 w-3.5" /> UP FSDA-Verified {kind(d.isHospital)}
+          </span>
+          <h1 className="mt-5 max-w-3xl font-serif text-5xl font-bold tracking-tight text-amber-950 sm:text-6xl">{d.name}</h1>
+          <p className="mt-5 max-w-xl text-lg text-amber-900/80">
+            Your friendly neighbourhood pharmacy — honest advice, genuine medicines,
+            and a stock list you&apos;re always welcome to check.
+          </p>
+          <p className="mt-5 flex items-start gap-2 text-amber-900/80">
+            <Icon name="pin" className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" /> {d.address}
+          </p>
+          <div className="mt-8 flex flex-wrap items-center gap-3">
+            <a href="#stock" className="rounded-full bg-amber-600 px-6 py-3 font-semibold text-white shadow-sm hover:bg-amber-700">Browse our stock</a>
+            {d.phone && (
+              <a href={telHref(d.phone)} className="inline-flex items-center gap-2 rounded-full border border-amber-300 bg-white/80 px-6 py-3 font-semibold text-amber-800 hover:bg-amber-50">
+                <Icon name="phone" className="h-4 w-4" /> {d.phone}
+              </a>
+            )}
+          </div>
+          <div className="mt-10 flex flex-wrap gap-3">
+            <WarmChip icon="pill" value={`${d.stockItems.length}`} label="medicines" />
+            <WarmChip icon="badge" value={d.pharmacistName || "On duty"} label="pharmacist" />
+            <WarmChip icon="clock" value={d.fresh ? "Fresh" : "Live"} label="stock" />
+          </div>
+        </div>
+      </section>
+
+      {/* HIGHLIGHTS */}
+      <section className="mx-auto max-w-6xl px-6 py-16">
+        <div className="grid gap-6 lg:grid-cols-3">
+          {features.map((f) => (
+            <div key={f.title} className="rounded-3xl border border-amber-100 bg-amber-50/40 p-7">
+              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-100 text-amber-700">
+                <Icon name={f.icon} className="h-7 w-7" />
+              </div>
+              <h3 className="mt-5 text-lg font-bold text-amber-950">{f.title}</h3>
+              <p className="mt-2 text-sm text-amber-900/70">{f.body}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* LICENSING */}
+      <section className="border-y border-amber-100 bg-orange-50/50">
+        <div className="mx-auto grid max-w-6xl gap-6 px-6 py-16 sm:grid-cols-2">
+          <WarmCard title="Drug Licence" rows={[["Licence number(s)", d.licenceNumbers || "—"], ["Licence holder", d.licenceHolder || "—"]]} />
+          <WarmCard title="Registered Pharmacist" rows={[["Name", d.pharmacistName || "—"], ["Registration no.", d.pharmacistReg || "—"]]} />
+        </div>
+      </section>
+
+      {/* STOCK */}
+      <section id="stock" className="mx-auto max-w-6xl scroll-mt-20 px-6 py-16">
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="font-serif text-3xl font-bold text-amber-950">Our medicine stock</h2>
+            <p className="mt-2 max-w-xl text-amber-900/70">Search our regularly-updated register for availability, brand and pricing.</p>
+          </div>
+          <span className={freshBadge(d.fresh)}>{d.stockLabel}</span>
+        </div>
+        <div className="rounded-3xl border border-amber-100 bg-white p-6 shadow-sm">
+          <StockList
+            d={d}
+            theme={{
+              wrap: "overflow-x-auto rounded-2xl ring-1 ring-amber-100",
+              thead: "bg-amber-50 text-xs uppercase text-amber-700",
+              th: "px-4 py-3",
+              trBase: "bg-white",
+              trAlt: "bg-amber-50/40",
+              td: "px-4 py-3 border-t border-amber-50",
+              empty: "py-8 text-center text-amber-700/50",
+              searchInput: "mb-4 w-full rounded-full border border-amber-200 px-4 py-2 text-sm outline-none focus:border-amber-500 sm:max-w-sm",
+            }}
+          />
+        </div>
+      </section>
+
+      {/* VISIT */}
+      <section className="bg-amber-600 text-white">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-6 px-6 py-14">
+          <div>
+            <h2 className="font-serif text-2xl font-bold">Come and see us</h2>
+            <p className="mt-2 flex items-start gap-2 text-amber-50">
+              <Icon name="pin" className="mt-0.5 h-5 w-5 shrink-0" /> {d.address}
+            </p>
+            <p className="mt-1 text-sm text-amber-100">Scan the QR standee at our counter to open this page.</p>
+          </div>
+          {d.phone && (
+            <a href={telHref(d.phone)} className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 font-semibold text-amber-700 hover:bg-amber-50">
+              <Icon name="phone" className="h-4 w-4" /> Call {d.phone}
+            </a>
+          )}
+        </div>
+      </section>
+    </>
+  );
+}
+
+function WarmChip({ icon, value, label }: { icon: IconName; value: string; label: string }) {
+  return (
+    <div className="inline-flex items-center gap-3 rounded-2xl border border-amber-200 bg-white/70 px-4 py-3">
+      <Icon name={icon} className="h-5 w-5 text-amber-600" />
+      <span>
+        <span className="block max-w-[10rem] truncate text-sm font-bold leading-tight text-amber-950">{value}</span>
+        <span className="block text-xs text-amber-700">{label}</span>
+      </span>
+    </div>
+  );
+}
+
+function WarmCard({ title, rows }: { title: string; rows: [string, string][] }) {
+  return (
+    <div className="rounded-3xl border border-amber-100 bg-white p-6 shadow-sm">
+      <h3 className="mb-3 text-base font-bold text-amber-700">{title}</h3>
+      <dl className="space-y-2 text-sm">
+        {rows.map(([k, v]) => (
+          <div key={k} className="flex justify-between gap-4">
+            <dt className="text-amber-900/50">{k}</dt>
+            <dd className="text-right font-semibold text-amber-950">{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
+/* ========================================================================== */
+/* 7. ROYAL — premium deep indigo-violet brand site with a glowing hero        */
+/* ========================================================================== */
+
+function Royal(d: TemplateData) {
+  const services: { icon: IconName; title: string; body: string }[] = [
+    { icon: "pill", title: "Curated medicine range", body: "A broad, regularly-refreshed range from trusted manufacturers — searchable below." },
+    { icon: "badge", title: "Expert pharmacist care", body: d.pharmacistName ? `${d.pharmacistName} oversees safe, correct dispensing.` : "A registered pharmacist oversees dispensing." },
+    { icon: "shield", title: "Fully transparent", body: "Licence, pharmacist and live stock — all publicly verifiable on this page." },
+  ];
+  return (
+    <>
+      {/* HERO (glowing gradient) */}
+      <section className="relative overflow-hidden bg-gradient-to-br from-indigo-950 via-violet-900 to-fuchsia-900 text-white">
+        <HeroBg src={d.shopImageSrc} tone="dark" />
+        <div className="pointer-events-none absolute -right-20 -top-24 h-80 w-80 rounded-full bg-fuchsia-500/20 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-24 -left-16 h-72 w-72 rounded-full bg-indigo-400/20 blur-3xl" />
+        <div className="relative mx-auto max-w-6xl px-6 py-20 lg:py-28">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-violet-100 ring-1 ring-white/20 backdrop-blur">
+            <Icon name="shield" className="h-3.5 w-3.5" /> UP FSDA-Verified {kind(d.isHospital)}
+          </span>
+          <h1 className="mt-6 max-w-3xl text-5xl font-extrabold tracking-tight sm:text-6xl">
+            <span className="bg-gradient-to-r from-white via-violet-100 to-fuchsia-200 bg-clip-text text-transparent">{d.name}</span>
+          </h1>
+          <p className="mt-5 max-w-xl text-lg text-violet-100/90">
+            A premium pharmacy experience — genuine medicines, expert guidance and a
+            stock register you can search in seconds.
+          </p>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <a href="#stock" className="rounded-full bg-white px-6 py-3 font-semibold text-violet-800 hover:bg-violet-50">Browse stock</a>
+            {d.phone && (
+              <a href={telHref(d.phone)} className="inline-flex items-center gap-2 rounded-full border border-white/30 px-6 py-3 font-semibold text-white hover:bg-white/10">
+                <Icon name="phone" className="h-4 w-4" /> {d.phone}
+              </a>
+            )}
+          </div>
+          <div className="mt-10 flex flex-wrap gap-3">
+            <RoyalChip icon="pill" value={`${d.stockItems.length}`} label="medicines" />
+            <RoyalChip icon="badge" value={d.pharmacistName || "On duty"} label="pharmacist" />
+            <RoyalChip icon="clock" value={d.fresh ? "Fresh" : "Live"} label="stock" />
+          </div>
+        </div>
+      </section>
+
+      {/* SERVICES */}
+      <section className="mx-auto max-w-6xl px-6 py-16">
+        <h2 className="text-2xl font-bold text-slate-900">What we offer</h2>
+        <div className="mt-8 grid gap-6 lg:grid-cols-3">
+          {services.map((s) => (
+            <div key={s.title} className="rounded-3xl bg-white p-7 shadow-sm ring-1 ring-violet-100">
+              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-violet-50 text-violet-600">
+                <Icon name={s.icon} className="h-7 w-7" />
+              </div>
+              <h3 className="mt-5 text-lg font-bold text-slate-800">{s.title}</h3>
+              <p className="mt-2 text-sm text-slate-500">{s.body}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* LICENSING */}
+      <section className="border-y border-violet-100 bg-violet-50/50">
+        <div className="mx-auto grid max-w-6xl gap-6 px-6 py-16 sm:grid-cols-2">
+          <RoyalCard title="Drug Licence" rows={[["Licence number(s)", d.licenceNumbers || "—"], ["Licence holder", d.licenceHolder || "—"]]} />
+          <RoyalCard title="Registered Pharmacist" rows={[["Name", d.pharmacistName || "—"], ["Registration no.", d.pharmacistReg || "—"]]} />
+        </div>
+      </section>
+
+      {/* STOCK */}
+      <section id="stock" className="mx-auto max-w-6xl scroll-mt-20 px-6 py-16">
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+          <h2 className="text-2xl font-bold text-slate-900">Medicine stock</h2>
+          <span className={freshBadge(d.fresh)}>{d.stockLabel}</span>
+        </div>
+        <div className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-violet-100">
+          <StockList
+            d={d}
+            theme={{
+              wrap: "overflow-x-auto rounded-2xl ring-1 ring-violet-100",
+              thead: "bg-violet-50 text-xs uppercase text-violet-700",
+              th: "px-4 py-3",
+              trBase: "bg-white",
+              trAlt: "bg-violet-50/40",
+              td: "px-4 py-3 border-t border-violet-50",
+              empty: "py-8 text-center text-violet-700/50",
+              searchInput: "mb-4 w-full rounded-full border border-violet-200 px-4 py-2 text-sm outline-none focus:border-violet-500 sm:max-w-sm",
+            }}
+          />
+        </div>
+      </section>
+
+      {/* CTA */}
+      <section className="mx-auto max-w-6xl px-6 pb-16">
+        <div className="flex flex-wrap items-center justify-between gap-6 rounded-3xl bg-gradient-to-r from-indigo-900 to-violet-800 p-10 text-white">
+          <div>
+            <h2 className="text-2xl font-bold">Visit us at the counter</h2>
+            <p className="mt-2 text-violet-100">{d.address}</p>
+          </div>
+          {d.phone && (
+            <a href={telHref(d.phone)} className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 font-semibold text-violet-800 hover:bg-violet-50">
+              <Icon name="phone" className="h-4 w-4" /> Call {d.phone}
+            </a>
+          )}
+        </div>
+      </section>
+    </>
+  );
+}
+
+function RoyalChip({ icon, value, label }: { icon: IconName; value: string; label: string }) {
+  return (
+    <div className="inline-flex items-center gap-3 rounded-2xl bg-white/10 px-4 py-3 ring-1 ring-white/15 backdrop-blur">
+      <Icon name={icon} className="h-5 w-5 text-violet-200" />
+      <span>
+        <span className="block max-w-[10rem] truncate text-sm font-bold leading-tight">{value}</span>
+        <span className="block text-xs text-violet-200">{label}</span>
+      </span>
+    </div>
+  );
+}
+
+function RoyalCard({ title, rows }: { title: string; rows: [string, string][] }) {
+  return (
+    <div className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-violet-100">
+      <h3 className="mb-3 text-base font-bold text-violet-700">{title}</h3>
+      <dl className="space-y-2 text-sm">
+        {rows.map(([k, v]) => (
+          <div key={k} className="flex justify-between gap-4">
+            <dt className="text-slate-400">{k}</dt>
+            <dd className="text-right font-semibold text-slate-700">{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
 /* -------------------------------------------------------------------------- */
 
 const COMPONENTS: Record<TemplateKey, (d: TemplateData) => React.ReactElement> = {
@@ -816,6 +1096,8 @@ const COMPONENTS: Record<TemplateKey, (d: TemplateData) => React.ReactElement> =
   minimal: Minimal,
   bold: Bold,
   clinical: Clinical,
+  warm: Warm,
+  royal: Royal,
 };
 
 export function renderTemplate(key: TemplateKey, data: TemplateData) {

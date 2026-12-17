@@ -236,7 +236,7 @@ export async function updateStoreAction(formData: FormData) {
   }
   shopFields.shopImageUrl = removeShopImage ? null : shopImageUrlInput;
 
-  const TEMPLATE_KEYS = ["classic", "modern", "minimal", "bold", "clinical"];
+  const TEMPLATE_KEYS = ["classic", "modern", "minimal", "bold", "clinical", "warm", "royal"];
   const templateInput = String(formData.get("template") || "").trim();
   const template = TEMPLATE_KEYS.includes(templateInput) ? templateInput : "classic";
 

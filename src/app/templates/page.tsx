@@ -2,23 +2,16 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
+import { TEMPLATES } from "@/app/s/[slug]/templates";
 
 export const metadata: Metadata = {
   title: "Website designs — MediStore Compliance",
   description:
-    "Browse the public-page designs for your FSDA-compliant medical store website: Classic, Modern, Minimal, Bold and Clinical.",
+    "Browse the public-page designs for your FSDA-compliant medical store website: Classic, Modern, Minimal, Bold, Clinical, Warm and Royal.",
 };
 
 // The seeded demo store used for every live preview.
 const DEMO_SLUG = "sunrise-medical";
-
-const TEMPLATES: { key: string; label: string; description: string }[] = [
-  { key: "classic", label: "Classic", description: "Trustworthy local-pharmacy site: hero, highlights, about, stock, visit-us." },
-  { key: "modern", label: "Modern", description: "Bold gradient landing page with a highlights carousel and big service cards." },
-  { key: "minimal", label: "Minimal", description: "Airy editorial site — centred, lots of whitespace, pure typography." },
-  { key: "bold", label: "Bold", description: "Dramatic dark brand site with a photo cover and a big stats band." },
-  { key: "clinical", label: "Clinical", description: "Clean blue healthcare site with patient-info cards and a tidy register." },
-];
 
 export default function TemplatesGalleryPage() {
   return (
@@ -28,7 +21,7 @@ export default function TemplatesGalleryPage() {
       <main className="mx-auto max-w-6xl px-6 py-12">
         <div className="max-w-2xl">
           <span className="inline-block rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700">
-            5 designs • pick one in 10 seconds
+            {TEMPLATES.length} designs • pick one in 10 seconds
           </span>
           <h1 className="mt-4 text-4xl font-bold tracking-tight">Choose your website design</h1>
           <p className="mt-3 text-lg text-slate-600">

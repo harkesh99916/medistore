@@ -3,6 +3,7 @@ import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { updateStoreAction, deleteAccountAction } from "@/app/actions";
 import { pharmacistPhotoSrc, shopImageSrc } from "@/lib/photo";
+import { TEMPLATES } from "@/app/s/[slug]/templates";
 
 export const dynamic = "force-dynamic";
 
@@ -11,14 +12,6 @@ const ERRORS: Record<string, string> = {
   photosize: "Photo is too large. Please use an image under 2 MB.",
   delconfirm: "Store not deleted — the name you typed didn't match exactly.",
 };
-
-const TEMPLATES: { key: string; label: string; description: string }[] = [
-  { key: "classic", label: "Classic", description: "Trustworthy local-pharmacy site: hero, highlights, about, stock, visit-us." },
-  { key: "modern", label: "Modern", description: "Bold gradient landing page with a highlights carousel and big service cards." },
-  { key: "minimal", label: "Minimal", description: "Airy editorial site — centred, lots of whitespace, pure typography." },
-  { key: "bold", label: "Bold", description: "Dramatic dark brand site with a photo cover and a big stats band." },
-  { key: "clinical", label: "Clinical", description: "Clean blue healthcare site with patient-info cards and a tidy register." },
-];
 
 export default async function StoreDetailsPage({
   searchParams,
