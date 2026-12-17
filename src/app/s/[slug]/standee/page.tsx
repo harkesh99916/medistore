@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { publicBaseUrl } from "@/lib/baseUrl";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { qrDataUrl } from "@/lib/qr";
@@ -23,7 +24,7 @@ export default async function StandeePage({
     if (session?.storeId !== store.id) notFound();
   }
 
-  const base = process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000";
+  const base = publicBaseUrl();
   const publicUrl = `${base}/s/${store.slug}`;
   const qr = await qrDataUrl(publicUrl);
 

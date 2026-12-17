@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { publicBaseUrl } from "@/lib/baseUrl";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -23,7 +24,7 @@ export default async function DashboardOverview() {
   const checklist = buildChecklist(store, store.pharmacist);
   const doneCount = checklist.filter((c) => c.done).length;
   const allDone = doneCount === checklist.length;
-  const base = process.env.NEXT_PUBLIC_BASE_URL || "";
+  const base = publicBaseUrl();
 
   return (
     <div className="space-y-6">

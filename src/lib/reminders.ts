@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { publicBaseUrl } from "@/lib/baseUrl";
 import { stockIsFresh, daysSince, relativeDays, STOCK_FRESH_WINDOW_DAYS } from "@/lib/compliance";
 import { sendWhatsApp } from "@/lib/whatsapp";
 
@@ -6,7 +7,7 @@ import { sendWhatsApp } from "@/lib/whatsapp";
 export const REMINDER_COOLDOWN_DAYS = 3;
 
 function baseUrl(): string {
-  return process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000";
+  return publicBaseUrl();
 }
 
 export function buildReminderMessage(
