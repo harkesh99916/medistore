@@ -26,6 +26,8 @@ export type StockTheme = {
   td: string;
   empty: string;
   searchInput: string;
+  /** One medicine card in the phone layout (the table is shown from `sm` up). */
+  card?: string;
 };
 
 export function StockTable({

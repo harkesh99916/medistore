@@ -121,8 +121,9 @@ export default async function ManageStorePage({
           <div className="border-t border-slate-100 pt-5">
             <p className="text-sm font-medium text-slate-700">Storefront background photo</p>
             <p className="mt-1 text-sm text-slate-500">
-              A photo of the shop, shown as the background of the store&apos;s hero
-              (in place of the plain colour). Leave empty to keep the current photo.
+              A photo of the shop, shown as the background of the store&apos;s hero in
+              place of the plain colour (the arched feature photo in the Warm design).
+              Leave empty to keep the current photo.
             </p>
             <div className="mt-3 flex items-start gap-4">
               {shopSrc ? (

@@ -10,14 +10,14 @@ export async function SiteHeader() {
 
   return (
     <header className="sticky top-0 z-20 border-b border-slate-200 bg-slate-50/80 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-        <Link href="/" className="flex items-center gap-2">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-600 text-sm font-bold text-white">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-4 sm:px-6">
+        <Link href="/" className="flex min-w-0 items-center gap-2">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-sm font-bold text-white">
             M
           </span>
           <span className="text-lg font-bold tracking-tight">
             MediStore
-            <span className="ml-1 font-normal text-slate-400">Compliance</span>
+            <span className="ml-1 hidden font-normal text-slate-400 sm:inline">Compliance</span>
           </span>
         </Link>
         <nav className="flex items-center gap-1 sm:gap-2">

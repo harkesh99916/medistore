@@ -118,7 +118,8 @@ export default async function StoreDetailsPage({
 
         <Section title="Storefront photo">
           <p className="text-sm text-slate-500">
-            A photo of your shop, shown as a banner at the top of your public page.
+            A photo of your shop, shown at the top of your public page — as the hero
+            background (or the arched feature photo in the Warm design).
           </p>
           <div className="flex items-start gap-4">
             {shopSrc ? (

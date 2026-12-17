@@ -4,10 +4,7 @@ import { getSession } from "@/lib/auth";
 import { relativeDays, formatDateIST, stockIsFresh } from "@/lib/compliance";
 import { pharmacistPhotoSrc, shopImageSrc } from "@/lib/photo";
 import { digitsOnly } from "@/lib/whatsapp";
-import { SiteHeader } from "@/components/SiteHeader";
-import { SiteFooter } from "@/components/SiteFooter";
-import { ProductCatalog } from "./ProductCatalog";
-import { ProductCatalogView } from "./ProductCatalogView";
+import { OwnerBar } from "@/components/OwnerBar";
 import type { CatalogProduct } from "./ProductCard";
 import {
   renderTemplate,
@@ -103,42 +100,30 @@ export default async function StorePublicPage({
       quantity: i.quantity,
     })),
     fresh,
-    // Storefront cover photo, rendered as a faded background behind each
-    // template's hero (null when the store hasn't set one).
+    // Storefront photo: the hero background in most designs (null when unset).
     shopImageSrc: shopSrc,
     stockLabel: store.stockUpdatedAt
       ? `Last updated ${relativeDays(store.stockUpdatedAt)} — ${formatDateIST(store.stockUpdatedAt)}`
       : "Stock not yet added",
+    products: catalogProducts,
+    whatsappDigits: orderDigits,
     preview: isPreview,
   };
 
   return (
-    <div className="min-h-screen bg-white">
+    // overflow-x-clip (not -hidden) so the templates' sticky navbars keep working.
+    <div className="min-h-screen overflow-x-clip bg-white">
       {isDraftPreview && (
         <div className="bg-amber-500 px-4 py-2 text-center text-sm font-semibold text-white">
           Draft preview — this page is not published yet. Only you can see it. Publish it in
           Store details to make it public.
         </div>
       )}
-      <SiteHeader />
-      {/* Each template manages its own section widths (full-bleed bands with
-          inner max-w-6xl content), so it reads like a real website. */}
-      <main>
-        {renderTemplate(template, data)}
-        {catalogProducts.length > 0 && (
-          <section className="border-t border-slate-100 bg-slate-50">
-            <div className="mx-auto max-w-6xl px-6 py-14">
-              <h2 className="mb-10 text-center text-3xl font-bold text-slate-900">Categories</h2>
-              {isPreview ? (
-                <ProductCatalogView products={catalogProducts} whatsappDigits={orderDigits} />
-              ) : (
-                <ProductCatalog products={catalogProducts} whatsappDigits={orderDigits} />
-              )}
-            </div>
-          </section>
-        )}
-      </main>
-      <SiteFooter standeeSlug={store.slug} />
+      {/* Signed-in owner/admin only; public visitors see just the store's own site. */}
+      {!isPreview && <OwnerBar />}
+      {/* Each template is a complete website: its own branded navbar, sections,
+          shop, stock register and footer (with the FSDA disclaimer). */}
+      <main>{renderTemplate(template, data)}</main>
     </div>
   );
 }

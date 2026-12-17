@@ -22,16 +22,16 @@ export function Carousel({ slides }: { slides: CarouselSlide[] }) {
 
   return (
     <div
-      className="relative overflow-hidden rounded-3xl bg-white p-8 shadow-sm ring-1 ring-slate-100"
+      className="relative overflow-hidden rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-100 sm:p-8"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
     >
-      <div className="flex items-center gap-5">
-        <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
-          <Icon name={s.icon} className="h-8 w-8" />
+      <div className="flex items-center gap-4 sm:gap-5">
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 sm:h-16 sm:w-16">
+          <Icon name={s.icon} className="h-6 w-6 sm:h-8 sm:w-8" />
         </div>
         <div className="min-w-0">
-          <h3 className="text-xl font-bold text-slate-800">{s.title}</h3>
+          <h3 className="text-lg font-bold text-slate-800 sm:text-xl">{s.title}</h3>
           <p className="mt-1 text-sm text-slate-500">{s.text}</p>
         </div>
       </div>
