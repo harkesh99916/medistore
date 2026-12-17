@@ -41,6 +41,16 @@ async function seedDemoStore() {
           { name: "ORS Powder Sachet", manufacturer: "FDC", brand: "Electral", generic: "Oral Rehydration Salts", mrp: 22.0, quantity: 150, unit: "sachets" },
         ],
       },
+      products: {
+        create: [
+          { category: "Joint Pain", name: "Tendiser Tablets for Cartilage Development", sellingPrice: 150, mrp: 190, description: "Chondroitin Sulphate + Collagen Peptides Type-1.", outOfStock: true },
+          { category: "Joint Pain", name: "Vithoba Stay Active Pain Relief Oil", sellingPrice: 115, mrp: 131, description: "Ayurvedic roll-on for joint, muscle & back pain." },
+          { category: "Joint Pain", name: "Magtronium Ultra Tablets", sellingPrice: 450, mrp: 590, description: "5-in-1 magnesium formula with Vitamin D3 & K2-7." },
+          { category: "Protein Powder", name: "Whey Protein Isolate 1kg", sellingPrice: 1899, mrp: 2499, description: "24g protein per scoop, chocolate." },
+          { category: "Protein Powder", name: "Plant Protein 500g", sellingPrice: 849, mrp: 999 },
+          { category: "Diabetic Care", name: "Sugar-Free Health Drink 400g", sellingPrice: 320, mrp: 399, description: "No added sugar; for diabetic diets." },
+        ],
+      },
     },
   });
 

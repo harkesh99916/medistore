@@ -42,6 +42,7 @@ model Store {
   stockUploads StockUpload[]
   reminderLogs ReminderLog[]
   importJobs   ImportJob[]
+  products     Product[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -88,6 +89,30 @@ model StockItem {
   createdAt    DateTime @default(now())
 
   @@index([storeId])
+}
+
+// Store-authored retail products shown in the public "Shop" catalog, grouped by
+// category with a selling price. Deliberately SEPARATE from StockItem (the FSDA
+// stock register) — editing a product never touches the weekly stock-freshness date.
+model Product {
+  id           String   @id @default(cuid())
+  storeId      String
+  store        Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  name         String
+  category     String // free text, e.g. "Joint Pain"
+  sellingPrice Float
+  mrp          Float? // optional; drives strike-through + discount %
+  description  String?  @db.Text
+  imageUrl     String?  @db.Text // external image URL
+  imageData    Bytes?   @db.LongBlob // uploaded image bytes (served via /api/product-photo/[productId])
+  imageMime    String? // content-type of the uploaded image
+  outOfStock   Boolean  @default(false)
+  sortOrder    Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([storeId])
+  @@index([storeId, category])
 }
 
 // A pending stock import parsed from an uploaded billing-software file, held

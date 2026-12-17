@@ -35,3 +35,26 @@ export function pharmacistPhotoSrc(
   if (p.photoUrl && p.photoUrl.trim()) return p.photoUrl.trim();
   return null;
 }
+
+export type ProductImageInfo = {
+  imageMime: string | null;
+  imageUrl: string | null;
+};
+
+/**
+ * Resolve the <img src> for a product image. An uploaded image (served from the
+ * DB via /api/product-photo) takes precedence over a pasted external URL.
+ * `version` busts the browser cache after an update.
+ */
+export function productPhotoSrc(
+  productId: string,
+  p: ProductImageInfo | null | undefined,
+  version?: number,
+): string | null {
+  if (!p) return null;
+  if (p.imageMime) {
+    return `/api/product-photo/${productId}${version ? `?v=${version}` : ""}`;
+  }
+  if (p.imageUrl && p.imageUrl.trim()) return p.imageUrl.trim();
+  return null;
+}

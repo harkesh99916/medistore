@@ -3,8 +3,12 @@ import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { relativeDays, formatDateIST, stockIsFresh } from "@/lib/compliance";
 import { pharmacistPhotoSrc } from "@/lib/photo";
+import { digitsOnly } from "@/lib/whatsapp";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
+import { ProductCatalog } from "./ProductCatalog";
+import { ProductCatalogView } from "./ProductCatalogView";
+import type { CatalogProduct } from "./ProductCard";
 import {
   renderTemplate,
   isTemplateKey,
@@ -31,6 +35,7 @@ export default async function StorePublicPage({
         select: { name: true, regNumber: true, photoUrl: true, photoMime: true },
       },
       stockItems: { orderBy: { name: "asc" } },
+      products: { orderBy: [{ category: "asc" }, { sortOrder: "asc" }, { createdAt: "asc" }] },
     },
   });
 
@@ -50,6 +55,22 @@ export default async function StorePublicPage({
 
   const fresh = stockIsFresh(store.stockUpdatedAt);
   const photoSrc = pharmacistPhotoSrc(store.id, store.pharmacist, store.updatedAt.getTime());
+
+  // Public "Shop" catalog — store products grouped by category (separate from stock).
+  const catalogProducts: CatalogProduct[] = store.products.map((p) => ({
+    id: p.id,
+    name: p.name,
+    category: p.category,
+    sellingPrice: p.sellingPrice,
+    mrp: p.mrp,
+    description: p.description,
+    outOfStock: p.outOfStock,
+    imageMime: p.imageMime,
+    imageUrl: p.imageUrl,
+    imageVersion: p.updatedAt.getTime(),
+  }));
+  const orderDigits = digitsOnly(store.whatsappNumber || store.phone || "") || null;
+  const isPreview = preview === "1";
 
   // `?t=<template>` previews any design without changing the saved choice.
   const template: TemplateKey = isTemplateKey(t)
@@ -84,7 +105,7 @@ export default async function StorePublicPage({
     stockLabel: store.stockUpdatedAt
       ? `Last updated ${relativeDays(store.stockUpdatedAt)} — ${formatDateIST(store.stockUpdatedAt)}`
       : "Stock not yet added",
-    preview: preview === "1",
+    preview: isPreview,
   };
 
   return (
@@ -98,7 +119,21 @@ export default async function StorePublicPage({
       <SiteHeader />
       {/* Each template manages its own section widths (full-bleed bands with
           inner max-w-6xl content), so it reads like a real website. */}
-      <main>{renderTemplate(template, data)}</main>
+      <main>
+        {renderTemplate(template, data)}
+        {catalogProducts.length > 0 && (
+          <section className="border-t border-slate-100 bg-slate-50">
+            <div className="mx-auto max-w-6xl px-6 py-14">
+              <h2 className="mb-10 text-center text-3xl font-bold text-slate-900">Categories</h2>
+              {isPreview ? (
+                <ProductCatalogView products={catalogProducts} whatsappDigits={orderDigits} />
+              ) : (
+                <ProductCatalog products={catalogProducts} whatsappDigits={orderDigits} />
+              )}
+            </div>
+          </section>
+        )}
+      </main>
       <SiteFooter standeeSlug={store.slug} />
     </div>
   );

@@ -447,6 +447,120 @@ export async function confirmStockAction() {
   redirect("/dashboard/stock?confirmed=1");
 }
 
+/* -------------------------------------------------------------------------- */
+/* Products — the public "Shop" catalog (separate from the FSDA stock register) */
+/* -------------------------------------------------------------------------- */
+
+// Reads an uploaded image file / URL / remove-flag into product image fields.
+// Returns null (with a redirect already issued) on an invalid file.
+async function readProductImageFields(
+  formData: FormData,
+): Promise<{ imageData?: Uint8Array<ArrayBuffer> | null; imageMime?: string | null; imageUrl?: string | null }> {
+  const fields: { imageData?: Uint8Array<ArrayBuffer> | null; imageMime?: string | null; imageUrl?: string | null } = {};
+
+  const removeImage = formData.get("removeImage") === "on";
+  const urlInput = String(formData.get("imageUrl") || "").trim() || null;
+  const file = formData.get("imageFile") as File | null;
+
+  if (removeImage) {
+    fields.imageData = null;
+    fields.imageMime = null;
+  }
+
+  if (file && file.size > 0) {
+    if (!isAllowedPhotoMime(file.type)) {
+      redirect("/dashboard/products?error=phototype");
+    }
+    if (file.size > MAX_PHOTO_BYTES) {
+      redirect("/dashboard/products?error=photosize");
+    }
+    const buffer = await file.arrayBuffer();
+    const bytes = new Uint8Array(buffer.byteLength);
+    bytes.set(new Uint8Array(buffer));
+    fields.imageData = bytes;
+    fields.imageMime = file.type;
+  }
+
+  fields.imageUrl = removeImage ? null : urlInput;
+  return fields;
+}
+
+export async function addProductAction(formData: FormData) {
+  const session = await getSession();
+  if (!session) redirect("/login");
+
+  const name = String(formData.get("name") || "").trim();
+  const category = String(formData.get("category") || "").trim();
+  const sellingPrice = parseNum(formData.get("sellingPrice"));
+  if (!name || !category || sellingPrice == null) {
+    redirect("/dashboard/products?error=missing");
+  }
+
+  const image = await readProductImageFields(formData);
+
+  await prisma.product.create({
+    data: {
+      storeId: session!.storeId,
+      name,
+      category,
+      sellingPrice: sellingPrice!,
+      mrp: parseNum(formData.get("mrp")),
+      description: String(formData.get("description") || "").trim() || null,
+      outOfStock: formData.get("outOfStock") === "on",
+      imageUrl: image.imageUrl ?? null,
+      imageData: image.imageData ?? null,
+      imageMime: image.imageMime ?? null,
+    },
+  });
+
+  // NB: intentionally does NOT touch stockUpdatedAt — products are separate.
+  revalidatePath("/dashboard/products");
+  redirect("/dashboard/products?saved=1");
+}
+
+export async function updateProductAction(formData: FormData) {
+  const session = await getSession();
+  if (!session) redirect("/login");
+
+  const id = String(formData.get("id") || "");
+  const name = String(formData.get("name") || "").trim();
+  const category = String(formData.get("category") || "").trim();
+  const sellingPrice = parseNum(formData.get("sellingPrice"));
+  if (!id || !name || !category || sellingPrice == null) {
+    redirect("/dashboard/products?error=missing");
+  }
+
+  const image = await readProductImageFields(formData);
+
+  // Scope to this store's own products (IDOR-safe).
+  await prisma.product.updateMany({
+    where: { id, storeId: session!.storeId },
+    data: {
+      name,
+      category,
+      sellingPrice: sellingPrice!,
+      mrp: parseNum(formData.get("mrp")),
+      description: String(formData.get("description") || "").trim() || null,
+      outOfStock: formData.get("outOfStock") === "on",
+      ...image,
+    },
+  });
+
+  revalidatePath("/dashboard/products");
+  redirect("/dashboard/products?saved=1");
+}
+
+export async function removeProductAction(formData: FormData) {
+  const session = await getSession();
+  if (!session) redirect("/login");
+
+  const id = String(formData.get("id") || "");
+  await prisma.product.deleteMany({ where: { id, storeId: session!.storeId } });
+
+  revalidatePath("/dashboard/products");
+  redirect("/dashboard/products?removed=1");
+}
+
 /**
  * Permanently delete the signed-in store, its account and all associated data.
  * Irreversible — the user must type their exact store name to confirm.

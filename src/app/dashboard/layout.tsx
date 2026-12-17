@@ -26,6 +26,9 @@ export default async function DashboardLayout({
             <Link href="/dashboard/stock" className="hover:text-emerald-600">
               Stock
             </Link>
+            <Link href="/dashboard/products" className="hover:text-emerald-600">
+              Products
+            </Link>
             <Link href="/dashboard/reminders" className="hover:text-emerald-600">
               Reminders
             </Link>
