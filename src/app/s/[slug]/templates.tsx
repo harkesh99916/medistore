@@ -70,12 +70,14 @@ function Photo({ src, alt, className }: { src: string; alt: string; className: s
  * "dark" keeps white text on a darkened photo. The host section must be
  * `relative overflow-hidden`, with its content in `relative z-10`.
  */
-function HeroBg({ src, tone }: { src?: string | null; tone: "light" | "dark" }) {
+function HeroBg({ src, tone, centered = false }: { src?: string | null; tone: "light" | "dark"; centered?: boolean }) {
   if (!src) return null;
   return (
     <div className="pointer-events-none absolute inset-0 z-0">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={src} alt="" className="h-full w-full object-cover" />
+      {/* A slight blur keeps the shop recognisable while stopping signboard
+          lettering from competing with the hero text. */}
+      <img src={src} alt="" className="h-full w-full scale-105 object-cover blur-[2px]" />
       {/* Readability scrim — heaviest on the left where the hero text sits (so
           lettering on a shop signboard can't compete with the headline), and
           clear on the right so the photo still replaces the flat colour. */}
@@ -83,8 +85,10 @@ function HeroBg({ src, tone }: { src?: string | null; tone: "light" | "dark" }) 
         <div className="absolute inset-0 bg-gradient-to-r from-white/92 via-white/80 to-white/35" />
       ) : (
         <>
-          <div className="absolute inset-0 bg-slate-950/45" />
-          <div className="absolute inset-0 bg-gradient-to-r from-slate-950/60 via-slate-950/25 to-transparent" />
+          <div className={`absolute inset-0 ${centered ? "bg-slate-950/65" : "bg-slate-950/45"}`} />
+          {!centered && (
+            <div className="absolute inset-0 bg-gradient-to-r from-slate-950/60 via-slate-950/25 to-transparent" />
+          )}
         </>
       )}
     </div>
@@ -1301,7 +1305,7 @@ function Royal(d: TemplateData) {
       {/* HERO (centred, glowing) */}
       <section className="relative overflow-hidden">
         <div className="absolute inset-0 bg-gradient-to-br from-indigo-950 via-violet-950 to-indigo-950" />
-        <HeroBg src={d.shopImageSrc} tone="dark" />
+        <HeroBg src={d.shopImageSrc} tone="dark" centered />
         <div className="pointer-events-none absolute left-1/2 top-0 h-80 w-80 -translate-x-1/2 rounded-full bg-fuchsia-600/25 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-24 -left-16 h-72 w-72 rounded-full bg-indigo-500/20 blur-3xl" />
         <div className="relative z-10 mx-auto max-w-4xl px-4 py-16 text-center sm:px-6 sm:py-24 lg:py-28">
