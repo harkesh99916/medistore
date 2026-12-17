@@ -66,16 +66,14 @@ function HeroBg({ src, tone }: { src?: string | null; tone: "light" | "dark" }) 
   return (
     <div className="pointer-events-none absolute inset-0 z-0">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={src}
-        alt=""
-        className={`h-full w-full object-cover ${tone === "light" ? "opacity-100" : "opacity-40"}`}
-      />
+      <img src={src} alt="" className="h-full w-full object-cover" />
+      {/* Readability scrim — kept light enough that the photo clearly replaces
+          the hero's flat colour, while the overlaid text stays legible. */}
       <div
         className={
           tone === "light"
-            ? "absolute inset-0 bg-gradient-to-br from-white/85 via-white/70 to-white/60"
-            : "absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/70 to-slate-950/50"
+            ? "absolute inset-0 bg-gradient-to-br from-white/78 via-white/60 to-white/45"
+            : "absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/55 to-slate-950/35"
         }
       />
     </div>
@@ -552,9 +550,9 @@ function Bold(d: TemplateData) {
       {/* HERO (dark, full-bleed, photo cover) */}
       <section className="relative overflow-hidden bg-slate-900 text-white">
         {(d.shopImageSrc ?? d.photoSrc) && (
-          <Photo src={(d.shopImageSrc ?? d.photoSrc)!} alt="" className="absolute inset-0 h-full w-full object-cover opacity-30" />
+          <Photo src={(d.shopImageSrc ?? d.photoSrc)!} alt="" className="absolute inset-0 h-full w-full object-cover opacity-60" />
         )}
-        <div className="absolute inset-0 bg-gradient-to-tr from-slate-900 via-slate-900/85 to-emerald-900/40" />
+        <div className="absolute inset-0 bg-gradient-to-tr from-slate-900/90 via-slate-900/70 to-emerald-900/30" />
         <div className="relative mx-auto max-w-6xl px-6 py-24 lg:py-32">
           <span className="inline-block bg-emerald-400 px-3 py-1 text-xs font-black uppercase tracking-wider text-slate-900">{kind(d.isHospital)} · UP FSDA</span>
           <h1 className="mt-6 max-w-4xl text-6xl font-black leading-[0.95] tracking-tight sm:text-7xl">{d.name}</h1>

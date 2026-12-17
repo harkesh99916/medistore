@@ -8,6 +8,7 @@ import {
   togglePaymentPaidAction,
   removePaymentAction,
 } from "@/app/actions";
+import { shopImageSrc } from "@/lib/photo";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +24,8 @@ const NOTICES: Record<string, string> = {
 };
 const ERRORS: Record<string, string> = {
   delconfirm: "The name you typed didn't match. Store not deleted.",
+  phototype: "That image type isn't allowed. Use a JPG, PNG, WebP or GIF.",
+  photosize: "That image is too large. Use a file under 2 MB.",
 };
 
 export default async function ManageStorePage({
@@ -48,6 +51,7 @@ export default async function ManageStorePage({
 
   const thisMonth = periodMonth(new Date());
   const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
+  const shopSrc = shopImageSrc(store.id, store, store.updatedAt.getTime());
 
   return (
     <div className="space-y-8">
@@ -82,29 +86,84 @@ export default async function ManageStorePage({
       )}
       {error && <p className="rounded-lg bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
 
-      {/* Settings: publish + fee */}
+      {/* Settings: publish + fee + storefront background photo */}
       <section className="rounded-xl border border-slate-200 p-6">
         <h2 className="font-semibold text-slate-800">Settings</h2>
-        <form action={adminUpdateStoreAction} className="mt-4 flex flex-wrap items-end gap-6">
+        <form
+          action={adminUpdateStoreAction}
+          encType="multipart/form-data"
+          className="mt-4 space-y-6"
+        >
           <input type="hidden" name="storeId" value={store!.id} />
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              name="published"
-              defaultChecked={store!.published}
-              className="h-4 w-4 rounded border-slate-300"
-            />
-            Published (publicly visible)
-          </label>
-          <label className="block">
-            <span className="text-sm font-medium">Monthly fee (₹)</span>
-            <input
-              name="monthlyFee"
-              type="number"
-              defaultValue={store!.monthlyFee}
-              className="mt-1 w-32 rounded-lg border border-slate-300 px-3 py-2 outline-none focus:border-emerald-500"
-            />
-          </label>
+
+          <div className="flex flex-wrap items-end gap-6">
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                name="published"
+                defaultChecked={store!.published}
+                className="h-4 w-4 rounded border-slate-300"
+              />
+              Published (publicly visible)
+            </label>
+            <label className="block">
+              <span className="text-sm font-medium">Monthly fee (₹)</span>
+              <input
+                name="monthlyFee"
+                type="number"
+                defaultValue={store!.monthlyFee}
+                className="mt-1 w-32 rounded-lg border border-slate-300 px-3 py-2 outline-none focus:border-emerald-500"
+              />
+            </label>
+          </div>
+
+          {/* Storefront background photo */}
+          <div className="border-t border-slate-100 pt-5">
+            <p className="text-sm font-medium text-slate-700">Storefront background photo</p>
+            <p className="mt-1 text-sm text-slate-500">
+              A photo of the shop, shown as the background of the store&apos;s hero
+              (in place of the plain colour). Leave empty to keep the current photo.
+            </p>
+            <div className="mt-3 flex items-start gap-4">
+              {shopSrc ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={shopSrc}
+                  alt="Current storefront photo"
+                  className="h-20 w-32 rounded-lg object-cover ring-1 ring-slate-200"
+                />
+              ) : (
+                <div className="flex h-20 w-32 items-center justify-center rounded-lg bg-slate-100 text-xs text-slate-400">
+                  No photo
+                </div>
+              )}
+              <div className="flex-1 space-y-2">
+                <input
+                  type="file"
+                  name="shopImageFile"
+                  accept="image/*"
+                  className="block w-full text-sm"
+                />
+                <p className="text-xs text-slate-400">Upload a JPG/PNG/WebP under 2 MB.</p>
+                {shopSrc && (
+                  <label className="flex items-center gap-2 text-xs text-slate-500">
+                    <input type="checkbox" name="removeShopImage" className="h-3.5 w-3.5 rounded border-slate-300" />
+                    Remove current photo
+                  </label>
+                )}
+              </div>
+            </div>
+            <details className="mt-3 text-xs text-slate-400">
+              <summary className="cursor-pointer">Or use an external image URL</summary>
+              <input
+                name="shopImageUrl"
+                defaultValue={store!.shopImageUrl ?? ""}
+                placeholder="https://..."
+                className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-500"
+              />
+            </details>
+          </div>
+
           <button className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">
             Save
           </button>

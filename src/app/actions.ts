@@ -714,11 +714,47 @@ export async function adminUpdateStoreAction(formData: FormData) {
   const published = formData.get("published") === "on";
   const monthlyFee = parseNum(formData.get("monthlyFee"));
 
+  // --- storefront/shop background photo (same handling as the owner form) ---
+  const removeShopImage = formData.get("removeShopImage") === "on";
+  const shopImageUrlInput = String(formData.get("shopImageUrl") || "").trim() || null;
+  const shopFile = formData.get("shopImageFile") as File | null;
+
+  const shopFields: {
+    shopImageData?: Uint8Array<ArrayBuffer> | null;
+    shopImageMime?: string | null;
+    shopImageUrl?: string | null;
+  } = {};
+
+  if (removeShopImage) {
+    shopFields.shopImageData = null;
+    shopFields.shopImageMime = null;
+  }
+
+  if (shopFile && shopFile.size > 0) {
+    if (!isAllowedPhotoMime(shopFile.type)) {
+      redirect(`/admin/stores/${storeId}?error=phototype`);
+    }
+    if (shopFile.size > MAX_PHOTO_BYTES) {
+      redirect(`/admin/stores/${storeId}?error=photosize`);
+    }
+    const buffer = await shopFile.arrayBuffer();
+    const bytes = new Uint8Array(buffer.byteLength);
+    bytes.set(new Uint8Array(buffer));
+    shopFields.shopImageData = bytes;
+    shopFields.shopImageMime = shopFile.type;
+  }
+  // Only overwrite the stored URL when removing or when a URL was provided, so a
+  // plain publish/fee save doesn't wipe an existing URL.
+  if (removeShopImage || shopImageUrlInput !== null) {
+    shopFields.shopImageUrl = removeShopImage ? null : shopImageUrlInput;
+  }
+
   await prisma.store.update({
     where: { id: storeId },
     data: {
       published,
       ...(monthlyFee != null ? { monthlyFee } : {}),
+      ...shopFields,
     },
   });
 
