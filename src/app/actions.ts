@@ -30,30 +30,37 @@ function slugify(s: string): string {
   );
 }
 
+/** Result of adminCreateStoreAction, for the client create form (useActionState). */
+export type NewStoreState = {
+  error?: string;
+  ok?: boolean;
+  slug?: string;
+  storeId?: string;
+} | null;
+
 /**
  * Admin-only: create a store and the owner login that manages it. Public
- * self-signup has been removed — only the admin reaches this. The owner then
- * logs in to fill licence/pharmacist/stock details.
+ * self-signup has been removed — only the admin reaches this. Returns the new
+ * slug/id (instead of redirecting) so the client form can offer a "welcome on
+ * WhatsApp" message with the login details the admin just entered.
  */
-export async function adminCreateStoreAction(formData: FormData) {
+export async function adminCreateStoreAction(
+  _prev: NewStoreState,
+  formData: FormData,
+): Promise<NewStoreState> {
   await requireAdmin();
 
   const email = String(formData.get("email") || "").trim().toLowerCase();
   const password = String(formData.get("password") || "");
   const storeName = String(formData.get("storeName") || "").trim();
   const monthlyFee = parseNum(formData.get("monthlyFee")) ?? 500;
+  const ownerWhatsapp = String(formData.get("ownerWhatsapp") || "").trim() || null;
 
-  if (!email || !password || !storeName) {
-    redirect("/admin/stores/new?error=missing");
-  }
-  if (password.length < 6) {
-    redirect("/admin/stores/new?error=weak");
-  }
+  if (!email || !password || !storeName) return { error: "missing" };
+  if (password.length < 6) return { error: "weak" };
 
   const existing = await prisma.user.findUnique({ where: { email } });
-  if (existing) {
-    redirect("/admin/stores/new?error=exists");
-  }
+  if (existing) return { error: "exists" };
 
   let slug = slugify(storeName);
   if (await prisma.store.findUnique({ where: { slug } })) {
@@ -68,7 +75,15 @@ export async function adminCreateStoreAction(formData: FormData) {
   try {
     storeId = await prisma.$transaction(async (tx) => {
       const store = await tx.store.create({
-        data: { slug, name: storeName, licenceNumbers: "", licenceHolder: "", address: "", monthlyFee },
+        data: {
+          slug,
+          name: storeName,
+          licenceNumbers: "",
+          licenceHolder: "",
+          address: "",
+          monthlyFee,
+          whatsappNumber: ownerWhatsapp,
+        },
       });
       await tx.user.create({
         data: { email, password: passwordHash, storeId: store.id },
@@ -77,13 +92,13 @@ export async function adminCreateStoreAction(formData: FormData) {
     });
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
-      redirect("/admin/stores/new?error=exists");
+      return { error: "exists" };
     }
     throw e;
   }
 
   revalidatePath("/admin");
-  redirect(`/admin/stores/${storeId}?created=1`);
+  return { ok: true, slug, storeId };
 }
 
 export async function loginAction(formData: FormData) {
