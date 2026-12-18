@@ -10,6 +10,7 @@ export const dynamic = "force-dynamic";
 const ERRORS: Record<string, string> = {
   phototype: "Photo must be a JPG, PNG, WEBP or GIF image (SVG is not allowed).",
   photosize: "Photo is too large. Please use an image under 2 MB.",
+  noname: "Store name can't be empty. Nothing was saved.",
 };
 
 export default async function StoreDetailsPage({

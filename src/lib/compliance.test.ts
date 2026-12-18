@@ -37,6 +37,15 @@ describe("daysSince / relativeDays / stockIsFresh (time frozen)", () => {
       assert.equal(relativeDays(new Date(NOW - DAY)), "yesterday");
       assert.equal(relativeDays(new Date(NOW - 1.5 * DAY)), "yesterday");
     });
+    test("counts India calendar days, matching the IST date shown beside it", () => {
+      // NOW is 17:30 IST on 15 Jun. 23:00 IST on 14 Jun is only 18.5 h earlier
+      // but it was yesterday in India.
+      assert.equal(relativeDays(new Date(Date.UTC(2026, 5, 14, 17, 30))), "yesterday");
+      // 00:30 IST on 15 Jun (19:00 UTC on 14 Jun) is still today in India.
+      assert.equal(relativeDays(new Date(Date.UTC(2026, 5, 14, 19, 0))), "today");
+      // 08:00 IST on 13 Jun is two India days ago even though < 3 x 24 h.
+      assert.equal(relativeDays(new Date(Date.UTC(2026, 5, 13, 2, 30))), "2 days ago");
+    });
     test("N days ago for two or more", () => {
       assert.equal(relativeDays(new Date(NOW - 2 * DAY)), "2 days ago");
       assert.equal(relativeDays(new Date(NOW - 9 * DAY)), "9 days ago");

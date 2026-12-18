@@ -18,9 +18,21 @@ export function daysSince(date: Date): number {
   return Math.floor((Date.now() - date.getTime()) / (1000 * 60 * 60 * 24));
 }
 
-/** Human "today / yesterday / N days ago" label for a stock-update time. */
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Calendar day number in India Standard Time (IST has no daylight saving). */
+function istDay(ms: number): number {
+  return Math.floor((ms + IST_OFFSET_MS) / DAY_MS);
+}
+
+/**
+ * Human "today / yesterday / N days ago" label for a stock-update time, counted
+ * in India calendar days so it always agrees with the IST date shown beside it.
+ * (Counting 24-hour blocks made 11 pm yesterday read as "today".)
+ */
 export function relativeDays(date: Date): string {
-  const d = daysSince(date);
+  const d = istDay(Date.now()) - istDay(date.getTime());
   if (d <= 0) return "today";
   if (d === 1) return "yesterday";
   return `${d} days ago`;

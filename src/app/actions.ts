@@ -181,6 +181,11 @@ export async function updateStoreAction(formData: FormData) {
   const session = await getSession();
   if (!session) redirect("/login");
 
+  // The name is the store's heading, browser title and QR-standee text — never
+  // save it blank (a name of only spaces passes the browser's `required`).
+  const storeName = String(formData.get("name") || "").trim();
+  if (!storeName) redirect("/dashboard/store?error=noname");
+
   // --- pharmacist photo handling -----------------------------------------
   const removePhoto = formData.get("removePhoto") === "on";
   const photoUrlInput = String(formData.get("pharmacistPhotoUrl") || "").trim() || null;
@@ -248,7 +253,7 @@ export async function updateStoreAction(formData: FormData) {
   await prisma.store.update({
     where: { id: session!.storeId },
     data: {
-      name: String(formData.get("name") || "").trim(),
+      name: storeName,
       licenceNumbers: String(formData.get("licenceNumbers") || "").trim(),
       licenceHolder: String(formData.get("licenceHolder") || "").trim(),
       address: String(formData.get("address") || "").trim(),

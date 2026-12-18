@@ -1,4 +1,5 @@
 import { productPhotoSrc } from "@/lib/photo";
+import { formatRupees, discountPercent } from "@/lib/money";
 
 export type CatalogProduct = {
   id: string;
@@ -52,8 +53,7 @@ export function ProductCard({
   theme?: CatalogTheme;
 }) {
   const src = productPhotoSrc(p.id, { imageMime: p.imageMime, imageUrl: p.imageUrl }, p.imageVersion);
-  const discount =
-    p.mrp != null && p.mrp > p.sellingPrice ? Math.round((1 - p.sellingPrice / p.mrp) * 100) : null;
+  const discount = discountPercent(p.sellingPrice, p.mrp);
   const orderHref =
     !p.outOfStock && whatsappDigits
       ? `https://wa.me/${whatsappDigits}?text=${encodeURIComponent(`Hi, I'd like to order: ${p.name}`)}`
@@ -74,9 +74,9 @@ export function ProductCard({
       <h3 className={theme.title}>{p.name}</h3>
 
       <div className="mt-1 flex flex-wrap items-center gap-x-2">
-        <span className={theme.price}>₹{p.sellingPrice.toFixed(0)}</span>
+        <span className={theme.price}>{formatRupees(p.sellingPrice)}</span>
         {p.mrp != null && p.mrp > p.sellingPrice && (
-          <span className="text-sm text-slate-400 line-through">₹{p.mrp.toFixed(0)}</span>
+          <span className="text-sm text-slate-400 line-through">{formatRupees(p.mrp)}</span>
         )}
       </div>
 

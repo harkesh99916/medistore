@@ -3,6 +3,7 @@ import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { addProductAction, updateProductAction, removeProductAction } from "@/app/actions";
 import { productPhotoSrc } from "@/lib/photo";
+import { discountPercent } from "@/lib/money";
 
 export const dynamic = "force-dynamic";
 
@@ -114,10 +115,7 @@ export default async function ProductsPage({
                 <ul className="divide-y divide-slate-100">
                   {items.map((p) => {
                     const src = productPhotoSrc(p.id, p, p.updatedAt.getTime());
-                    const discount =
-                      p.mrp != null && p.mrp > p.sellingPrice
-                        ? Math.round((1 - p.sellingPrice / p.mrp) * 100)
-                        : null;
+                    const discount = discountPercent(p.sellingPrice, p.mrp);
                     return (
                       <li key={p.id} className="py-3">
                         <div className="flex items-start gap-3">
