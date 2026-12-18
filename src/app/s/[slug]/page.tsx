@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
-import { relativeDays, formatDateIST, stockIsFresh } from "@/lib/compliance";
+import { relativeDays, formatDateIST, stockIsFresh, complianceGaps } from "@/lib/compliance";
 import { pharmacistPhotoSrc, shopImageSrc } from "@/lib/photo";
 import { whatsappDigits } from "@/lib/whatsapp";
 import { OwnerBar } from "@/components/OwnerBar";
@@ -131,6 +131,7 @@ export default async function StorePublicPage({
       quantity: i.quantity,
     })),
     fresh,
+    compliant: complianceGaps(store, store.pharmacist).length === 0,
     // Storefront photo: the hero background in most designs (null when unset).
     shopImageSrc: shopSrc,
     stockLabel: store.stockUpdatedAt
@@ -146,8 +147,8 @@ export default async function StorePublicPage({
     <div className="min-h-screen overflow-x-clip bg-white">
       {isDraftPreview && (
         <div className="bg-amber-500 px-4 py-2 text-center text-sm font-semibold text-white">
-          Draft preview — this page is not published yet. Only you can see it. Publish it in
-          Store details to make it public.
+          Draft preview — this page is not published yet, so only you (and MediStore) can see
+          it. MediStore will publish it once the store details are complete.
         </div>
       )}
       {/* Signed-in owner/admin only; public visitors see just the store's own site. */}

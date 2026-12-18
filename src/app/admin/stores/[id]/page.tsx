@@ -2,8 +2,9 @@ import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
-import { formatDateIST } from "@/lib/compliance";
+import { formatDateIST, complianceGaps } from "@/lib/compliance";
 import { ConfirmSubmit } from "@/components/ConfirmSubmit";
+import { ResetOwnerPassword } from "./ResetOwnerPassword";
 import { periodMonthIST } from "@/lib/billing";
 import {
   adminUpdateStoreAction,
@@ -26,6 +27,7 @@ const ERRORS: Record<string, string> = {
   delconfirm: "The name you typed didn't match. Store not deleted.",
   phototype: "That image type isn't allowed. Use a JPG, PNG, WebP or GIF.",
   photosize: "That image is too large. Use a file under 2 MB.",
+  incomplete: "Nothing saved — this store is missing required details (listed under Settings). Tick “Publish anyway” to publish it regardless.",
 };
 
 export default async function ManageStorePage({
@@ -49,12 +51,14 @@ export default async function ManageStorePage({
     where: { id },
     include: {
       user: { select: { email: true } },
+      pharmacist: { select: { name: true, regNumber: true, photoUrl: true, photoMime: true } },
       payments: { orderBy: [{ periodMonth: "desc" }, { createdAt: "desc" }] },
     },
   });
   if (!store) notFound();
 
   const thisMonth = periodMonthIST();
+  const gaps = complianceGaps(store, store.pharmacist);
   const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
   const shopSrc = shopImageSrc(store.id, store, store.updatedAt.getTime());
 
@@ -100,6 +104,19 @@ export default async function ManageStorePage({
         >
           <input type="hidden" name="storeId" value={store!.id} />
 
+          {gaps.length > 0 && (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              <p className="font-semibold">
+                Not FSDA-complete yet — the public page won&apos;t claim compliance until these are done:
+              </p>
+              <ul className="mt-1 list-disc pl-5">
+                {gaps.map((g) => (
+                  <li key={g}>{g}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           <div className="flex flex-wrap items-end gap-6">
             <label className="flex items-center gap-2 text-sm">
               <input
@@ -110,6 +127,12 @@ export default async function ManageStorePage({
               />
               Published (publicly visible)
             </label>
+            {gaps.length > 0 && !store!.published && (
+              <label className="flex items-center gap-2 text-sm text-amber-800">
+                <input type="checkbox" name="publishAnyway" className="h-4 w-4 rounded border-amber-400" />
+                Publish anyway
+              </label>
+            )}
             <label className="block">
               <span className="text-sm font-medium">Monthly fee (₹)</span>
               <input
@@ -174,6 +197,19 @@ export default async function ManageStorePage({
           </button>
         </form>
       </section>
+
+      {/* Owner login */}
+      {store!.user?.email && (
+        <section className="rounded-xl border border-slate-200 p-6">
+          <h2 className="font-semibold text-slate-800">Owner login</h2>
+          <p className="mt-1 text-sm text-slate-500">
+            {store!.user.email} · If the owner forgot their password, set a new one and send it to them.
+          </p>
+          <div className="mt-4">
+            <ResetOwnerPassword storeId={store!.id} ownerEmail={store!.user.email} />
+          </div>
+        </section>
+      )}
 
       {/* Payment ledger */}
       <section className="rounded-xl border border-slate-200 p-6">

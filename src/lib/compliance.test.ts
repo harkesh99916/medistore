@@ -1,6 +1,6 @@
 import { test, describe, beforeEach, afterEach, mock } from "node:test";
 import assert from "node:assert/strict";
-import { daysSince, relativeDays, formatDateIST, stockIsFresh } from "./compliance";
+import { daysSince, relativeDays, formatDateIST, stockIsFresh, complianceGaps } from "./compliance";
 
 const DAY = 24 * 60 * 60 * 1000;
 // A fixed "now" so the Date.now()-based helpers are deterministic.
@@ -82,5 +82,26 @@ describe("formatDateIST (independent of server timezone)", () => {
 
   test("uses day/month/year order", () => {
     assert.deepEqual(parts(formatDateIST(new Date("2026-12-14T06:00:00Z"))), [14, 12, 2026]);
+  });
+});
+
+describe("complianceGaps", () => {
+  const base = {
+    id: "s1", slug: "x", name: "Shop", licenceNumbers: "20B-1", licenceHolder: "A", address: "Lucknow",
+    phone: null, isHospital: false, published: false, template: "classic", monthlyFee: 500,
+    stockUpdatedAt: new Date(), shopImageUrl: null, shopImageData: null, shopImageMime: null,
+    whatsappNumber: null, whatsappOptIn: true, lastReminderAt: null, createdAt: new Date(), updatedAt: new Date(),
+  } as unknown as import("@prisma/client").Store;
+  const ph = { name: "P", regNumber: "R1", photoUrl: "https://x/p.jpg", photoMime: null };
+
+  test("complete store has no gaps (publishing is not itself a requirement)", () => {
+    assert.deepEqual(complianceGaps(base, ph), []);
+  });
+  test("missing licence, pharmacist or stale stock are listed", () => {
+    const gaps = complianceGaps({ ...base, licenceNumbers: "", stockUpdatedAt: null }, null);
+    assert.ok(gaps.includes("Drug licence number(s)"));
+    assert.ok(gaps.includes("Pharmacist name"));
+    assert.ok(gaps.includes("Stock added & updated this week"));
+    assert.ok(!gaps.includes("Website published"));
   });
 });

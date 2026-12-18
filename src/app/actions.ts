@@ -1,6 +1,7 @@
 "use server";
 
 import bcrypt from "bcryptjs";
+import { randomInt } from "node:crypto";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
@@ -11,6 +12,7 @@ import { MAX_PHOTO_BYTES, isAllowedPhotoMime } from "@/lib/photo";
 import { sendReminderForStore } from "@/lib/reminders";
 import { rateLimit, clientIpFrom } from "@/lib/ratelimit";
 import { periodMonthIST } from "@/lib/billing";
+import { complianceGaps } from "@/lib/compliance";
 import {
   parseTable,
   detectSource,
@@ -686,6 +688,18 @@ export async function adminUpdateStoreAction(formData: FormData) {
   const published = formData.get("published") === "on";
   const monthlyFee = parseNum(formData.get("monthlyFee"));
 
+  // Publishing an incomplete store would show it to the public with missing
+  // licence / pharmacist / stock details. Require an explicit "publish anyway".
+  if (published && formData.get("publishAnyway") !== "on") {
+    const current = await prisma.store.findUnique({
+      where: { id: storeId },
+      include: { pharmacist: { select: { name: true, regNumber: true, photoUrl: true, photoMime: true } } },
+    });
+    if (current && !current.published && complianceGaps(current, current.pharmacist).length > 0) {
+      redirect(`/admin/stores/${storeId}?error=incomplete`);
+    }
+  }
+
   // --- storefront/shop background photo (same handling as the owner form) ---
   const removeShopImage = formData.get("removeShopImage") === "on";
   const shopImageUrlInput = String(formData.get("shopImageUrl") || "").trim() || null;
@@ -826,4 +840,34 @@ export async function removePaymentAction(formData: FormData) {
   revalidatePath("/admin");
   revalidatePath(`/admin/stores/${storeId}`);
   redirect(`/admin/stores/${storeId}?premoved=1`);
+}
+
+/** Result of adminResetOwnerPasswordAction, for the client form (useActionState). */
+export type ResetPasswordState = { password?: string; email?: string; error?: string } | null;
+
+/**
+ * Admin: give a store owner a new random password (there is no self-service
+ * "forgot password"). Returned to the client to show once — never put in a URL
+ * or stored readable.
+ */
+export async function adminResetOwnerPasswordAction(
+  _prev: ResetPasswordState,
+  formData: FormData,
+): Promise<ResetPasswordState> {
+  await requireAdmin();
+  const storeId = String(formData.get("storeId") || "");
+  const owner = storeId
+    ? await prisma.user.findFirst({ where: { storeId, isAdmin: false }, select: { id: true, email: true } })
+    : null;
+  if (!owner) return { error: "This store has no owner login." };
+
+  // 10 characters from an unambiguous alphabet: easy to read out or type.
+  const alphabet = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const password = Array.from({ length: 10 }, () => alphabet[randomInt(alphabet.length)]).join("");
+
+  await prisma.user.update({
+    where: { id: owner.id },
+    data: { password: await bcrypt.hash(password, 10) },
+  });
+  return { password, email: owner.email };
 }

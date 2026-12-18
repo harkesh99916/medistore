@@ -96,3 +96,14 @@ export function buildChecklist(
 }
 
 export const STOCK_FRESH_WINDOW_DAYS = STOCK_FRESH_DAYS;
+
+/**
+ * What still stops a store from honestly being called FSDA-compliant: every
+ * checklist item except "Website published". Empty = compliant. Drives the
+ * public "compliant" claims and the admin's pre-publish warning.
+ */
+export function complianceGaps(store: Store, pharmacist: PharmacistInfo | null): string[] {
+  return buildChecklist(store, pharmacist)
+    .filter((c) => !c.done && c.label !== "Website published")
+    .map((c) => c.label);
+}

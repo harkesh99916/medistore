@@ -26,6 +26,10 @@ export type TemplateData = {
   photoSrc: string | null;
   stockItems: StockRow[];
   fresh: boolean;
+  /** True only when licence, pharmacist and fresh stock are all in place —
+   * the "FSDA-compliant" claims are shown only then (never for incomplete or
+   * stale stores). */
+  compliant: boolean;
   stockLabel: string;
   /** Storefront photo: the hero background in most designs (featured in Warm). */
   shopImageSrc?: string | null;
@@ -251,7 +255,9 @@ function StaticCarousel({ slides }: { slides: CarouselSlide[] }) {
 
 function Classic(d: TemplateData) {
   const features: { icon: IconName; title: string; body: string }[] = [
-    { icon: "shield", title: "Licensed & FSDA-compliant", body: "Valid UP drug licence, published here for public verification." },
+    d.compliant
+      ? { icon: "shield", title: "Licensed & FSDA-compliant", body: "Valid UP drug licence, published here for public verification." }
+      : { icon: "shield", title: "Licence on record", body: "Drug licence details are published below for public verification." },
     { icon: "badge", title: "Registered pharmacist", body: d.pharmacistName ? `${d.pharmacistName} on duty for dispensing.` : "A registered pharmacist on duty." },
     { icon: "pill", title: "Genuine medicines", body: "Stocked from trusted, well-known manufacturers." },
     { icon: "clipboard", title: "Transparent stock", body: `${d.stockItems.length} medicines listed with live pricing.` },
@@ -276,12 +282,12 @@ function Classic(d: TemplateData) {
         <div className="relative z-10 mx-auto grid max-w-6xl items-center gap-10 px-4 py-12 sm:px-6 lg:grid-cols-2 lg:gap-12 lg:py-20">
           <div className="min-w-0">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700">
-              <Icon name="shield" className="h-3.5 w-3.5" /> UP FSDA-Verified {kind(d.isHospital)}
+              <Icon name="shield" className="h-3.5 w-3.5" /> {d.compliant ? `UP FSDA-compliant ${kind(d.isHospital)}` : kind(d.isHospital)}
             </span>
             <h1 className="mt-5 break-words text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl">{d.name}</h1>
             <p className="mt-4 max-w-xl text-base text-slate-600 sm:mt-5 sm:text-lg">
               Your trusted neighbourhood pharmacy — genuine medicines, a registered
-              pharmacist on duty, and a fully FSDA-compliant stock register you can
+              pharmacist on duty, and {d.compliant ? "a fully FSDA-compliant" : "a public"} stock register you can
               check any time.
             </p>
             <p className="mt-4 flex items-start gap-2 text-slate-600 sm:mt-5">
@@ -318,10 +324,12 @@ function Classic(d: TemplateData) {
                     <span className="min-w-0 break-words text-right font-semibold text-slate-800">{v}</span>
                   </div>
                 ))}
-                <div className="flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700">
-                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-xs text-white">✓</span>
-                  All FSDA requirements met
-                </div>
+                {d.compliant && (
+                  <div className="flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700">
+                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-xs text-white">✓</span>
+                    All FSDA requirements met
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -351,8 +359,9 @@ function Classic(d: TemplateData) {
             <span className="text-xs font-semibold uppercase tracking-wide text-emerald-600">About this pharmacy</span>
             <h2 className="mt-2 text-2xl font-bold text-slate-900">Licensed, and accountable to you</h2>
             <p className="mt-4 max-w-md text-slate-600">
-              We operate under valid Uttar Pradesh FSDA drug licences, with a
-              registered pharmacist responsible for every prescription we dispense.
+              {d.compliant
+                ? "We operate under valid Uttar Pradesh FSDA drug licences, with a registered pharmacist responsible for every prescription we dispense."
+                : "Our drug licence and pharmacist details are listed below."}
               The details below are published for anyone to verify — exactly as the
               FSDA requires.
             </p>
@@ -457,7 +466,9 @@ function ClassicInfo({ title, icon, rows }: { title: string; icon: IconName; row
 
 function Modern(d: TemplateData) {
   const slides: CarouselSlide[] = [
-    { icon: "shield", title: "FSDA-Compliant Pharmacy", text: "Licence and pharmacist details are publicly disclosed, as required by UP FSDA." },
+    d.compliant
+      ? { icon: "shield", title: "FSDA-Compliant Pharmacy", text: "Licence and pharmacist details are publicly disclosed, as required by UP FSDA." }
+      : { icon: "shield", title: "Public Disclosure", text: "Licence and pharmacist details are listed on this page." },
     { icon: "clock", title: d.fresh ? "Stock Updated Regularly" : "Live Stock Register", text: d.stockLabel },
     { icon: "badge", title: "Registered Pharmacist", text: `${d.pharmacistName || "On record"}${d.pharmacistReg ? ` · Reg. ${d.pharmacistReg}` : ""}` },
     { icon: "qr", title: "Verify at the Counter", text: "A QR standee at the billing counter links straight to this page." },
@@ -465,7 +476,7 @@ function Modern(d: TemplateData) {
   const services: { icon: IconName; title: string; body: string }[] = [
     { icon: "pill", title: "Prescription & OTC medicines", body: "A broad, regularly-refreshed range from trusted manufacturers — searchable below." },
     { icon: "badge", title: "Pharmacist-led dispensing", body: d.pharmacistName ? `${d.pharmacistName} oversees safe, correct dispensing.` : "A registered pharmacist oversees dispensing." },
-    { icon: "shield", title: "Compliant & transparent", body: "Licence, pharmacist and live stock — all publicly verifiable on this page." },
+    { icon: "shield", title: d.compliant ? "Compliant & transparent" : "Transparent", body: "Licence, pharmacist and live stock — all publicly verifiable on this page." },
   ];
   return (
     <>
@@ -487,7 +498,7 @@ function Modern(d: TemplateData) {
         <div className="pointer-events-none absolute -bottom-24 -left-16 h-72 w-72 rounded-full bg-teal-300/20 blur-3xl" />
         <div className="relative mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20 lg:py-28">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold backdrop-blur">
-            <Icon name="shield" className="h-3.5 w-3.5" /> UP FSDA-Verified {kind(d.isHospital)}
+            <Icon name="shield" className="h-3.5 w-3.5" /> {d.compliant ? `UP FSDA-compliant ${kind(d.isHospital)}` : kind(d.isHospital)}
           </span>
           <h1 className="mt-5 max-w-3xl break-words text-4xl font-extrabold tracking-tight sm:mt-6 sm:text-6xl">{d.name}</h1>
           <p className="mt-4 max-w-xl text-base text-emerald-50 sm:mt-5 sm:text-lg">
@@ -639,7 +650,9 @@ function ModCard({ title, rows }: { title: string; rows: [string, string][] }) {
 
 function Minimal(d: TemplateData) {
   const points: { title: string; body: string }[] = [
-    { title: "Licensed", body: "Valid UP FSDA drug licences, on public record." },
+    d.compliant
+      ? { title: "Licensed", body: "Valid UP FSDA drug licences, on public record." }
+      : { title: "On record", body: "Drug licence details are listed on this page." },
     { title: "Pharmacist-led", body: `${d.pharmacistName || "A registered pharmacist"} oversees dispensing.` },
     { title: "Transparent", body: `${d.stockItems.length} medicines, openly listed with pricing.` },
   ];
@@ -804,7 +817,7 @@ function Bold(d: TemplateData) {
       <section className="bg-emerald-400 text-slate-900">
         <div className="mx-auto grid max-w-6xl grid-cols-3 divide-x divide-slate-900/15 px-2 py-8 text-center sm:px-6 sm:py-10">
           <BoldStat value={`${d.stockItems.length}`} label="Medicines in stock" />
-          <BoldStat value="100%" label="FSDA-compliant" />
+          <BoldStat value={d.compliant ? "100%" : "Open"} label={d.compliant ? "FSDA-compliant" : "Public disclosure"} />
           <BoldStat value="On-site" label="Registered pharmacist" />
         </div>
       </section>
@@ -1008,10 +1021,12 @@ function Clinical(d: TemplateData) {
                 <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-sky-600">Drug licence</p>
                 <InfoRows rows={licenceRows(d)} dt="text-slate-500" dd="font-semibold text-slate-800" />
               </div>
-              <div className="flex items-center gap-2 rounded-md bg-sky-600 px-3 py-2 text-sm font-medium text-white">
-                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white/25 text-xs">✓</span>
-                All FSDA requirements met
-              </div>
+              {d.compliant && (
+                <div className="flex items-center gap-2 rounded-md bg-sky-600 px-3 py-2 text-sm font-medium text-white">
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white/25 text-xs">✓</span>
+                  All FSDA requirements met
+                </div>
+              )}
               <div className="flex items-start gap-2 text-sm text-slate-600">
                 <Icon name="pin" className="mt-0.5 h-4 w-4 shrink-0 text-sky-600" /> <span className="min-w-0 break-words">{d.address}</span>
               </div>
@@ -1121,7 +1136,7 @@ function Warm(d: TemplateData) {
         <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-[1.15fr_0.85fr] lg:py-20">
           <div className="min-w-0">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
-              <Icon name="shield" className="h-3.5 w-3.5" /> UP FSDA-Verified {kind(d.isHospital)}
+              <Icon name="shield" className="h-3.5 w-3.5" /> {d.compliant ? `UP FSDA-compliant ${kind(d.isHospital)}` : kind(d.isHospital)}
             </span>
             <h1 className="mt-5 break-words font-serif text-4xl font-bold tracking-tight text-amber-950 sm:text-6xl">{d.name}</h1>
             <p className="mt-4 max-w-xl text-base text-amber-900/80 sm:mt-5 sm:text-lg">
@@ -1312,7 +1327,7 @@ function Royal(d: TemplateData) {
         <div className="pointer-events-none absolute -bottom-24 -left-16 h-72 w-72 rounded-full bg-indigo-500/20 blur-3xl" />
         <div className="relative z-10 mx-auto max-w-4xl px-4 py-16 text-center sm:px-6 sm:py-24 lg:py-28">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-violet-100 ring-1 ring-white/20 backdrop-blur">
-            <Icon name="shield" className="h-3.5 w-3.5" /> UP FSDA-Verified {kind(d.isHospital)}
+            <Icon name="shield" className="h-3.5 w-3.5" /> {d.compliant ? `UP FSDA-compliant ${kind(d.isHospital)}` : kind(d.isHospital)}
           </span>
           <h1 className="mt-6 break-words text-4xl font-extrabold tracking-tight sm:text-6xl lg:text-7xl">
             <span className="bg-gradient-to-r from-white via-violet-100 to-fuchsia-200 bg-clip-text text-transparent">{d.name}</span>

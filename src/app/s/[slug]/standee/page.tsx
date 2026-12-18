@@ -3,6 +3,7 @@ import { publicBaseUrl } from "@/lib/baseUrl";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { qrDataUrl } from "@/lib/qr";
+import { complianceGaps } from "@/lib/compliance";
 import PrintButton from "./PrintButton";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +15,10 @@ export default async function StandeePage({
 }) {
   const { slug } = await params;
 
-  const store = await prisma.store.findUnique({ where: { slug } });
+  const store = await prisma.store.findUnique({
+    where: { slug },
+    include: { pharmacist: { select: { name: true, regNumber: true, photoUrl: true, photoMime: true } } },
+  });
   if (!store) notFound();
 
   // Drafts are hidden from the public; the signed-in owner and the admin may preview.
@@ -23,6 +27,8 @@ export default async function StandeePage({
     if (!session || !(session.isAdmin || session.storeId === store.id)) notFound();
   }
 
+  // Only claim compliance when licence, pharmacist and fresh stock are in place.
+  const compliant = complianceGaps(store, store.pharmacist).length === 0;
   const base = publicBaseUrl();
   const publicUrl = `${base}/s/${store.slug}`;
   const qr = await qrDataUrl(publicUrl);
@@ -42,7 +48,7 @@ export default async function StandeePage({
       {/* The printable standee */}
       <div className="mx-auto w-full rounded-3xl border-2 border-slate-900 bg-white p-8 text-center">
         <p className="text-sm font-bold uppercase tracking-widest text-emerald-700">
-          UP FSDA Compliant
+          {compliant ? "UP FSDA Compliant" : "UP FSDA Public Disclosure"}
         </p>
         <h1 className="mt-2 text-2xl font-bold">{store.name}</h1>
         <p className="mt-1 text-sm text-slate-500">
