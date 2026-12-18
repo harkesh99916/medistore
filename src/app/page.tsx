@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
+import { TEMPLATES } from "@/app/s/[slug]/templates";
 import { contactChannels, hasAnyContact } from "@/lib/contact";
 
 export const dynamic = "force-dynamic";
@@ -10,7 +11,7 @@ const FEATURES: [string, string][] = [
   ["Weekly stock proof", "Upload your stock; the page stamps the last-updated date inspectors look for."],
   ["Counter QR standee", "A print-ready QR poster for your billing counter that opens your page."],
   ["Product showcase", "List your retail products by category with selling prices — not just the medicine register."],
-  ["5 website designs", "Pick a design that looks like a real pharmacy website, switchable any time."],
+  [`${TEMPLATES.length} website designs`, "Pick a design that looks like a real pharmacy website, switchable any time."],
   ["We set it up for you", "You don't build anything — we create and publish your site; you just keep stock current."],
 ];
 

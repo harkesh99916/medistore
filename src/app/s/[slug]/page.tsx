@@ -29,10 +29,20 @@ export async function generateMetadata({
   const { slug } = await params;
   const store = await prisma.store.findUnique({
     where: { slug },
-    select: { name: true, address: true, published: true, isHospital: true },
+    select: { id: true, name: true, address: true, published: true, isHospital: true },
   });
-  if (!store || !store.published) {
+  if (!store) {
     return { title: "Store not found", robots: { index: false, follow: false } };
+  }
+  if (!store.published) {
+    // Same rule as the page: only the owner and the admin may see a draft, and
+    // they get the real name in the tab. Drafts are never indexed.
+    const session = await getSession();
+    const canPreview = !!session && (session.isAdmin || session.storeId === store.id);
+    return {
+      title: canPreview ? `${store.name} (draft)` : "Store not found",
+      robots: { index: false, follow: false },
+    };
   }
   const kind = store.isHospital ? "Hospital pharmacy" : "Medical store";
   const place = store.address.replace(/\s+/g, " ").trim();

@@ -70,6 +70,16 @@ function Photo({ src, alt, className }: { src: string; alt: string; className: s
 }
 
 /**
+ * The pharmacist's photograph, shown beside their name and registration in
+ * every design — it is one of the FSDA disclosure items. Renders nothing when
+ * no photo has been added. Never reused as a storefront/hero picture.
+ */
+function PharmacistPhoto({ d, className }: { d: TemplateData; className: string }) {
+  if (!d.photoSrc) return null;
+  return <Photo src={d.photoSrc} alt={`Pharmacist ${d.pharmacistName}`.trim()} className={`object-cover object-top ${className}`} />;
+}
+
+/**
  * Storefront photo as the hero background, replacing the hero's flat colour.
  * `tone` matches the hero's text: "light" keeps dark text on a whitened photo,
  * "dark" keeps white text on a darkened photo. The host section must be
@@ -595,7 +605,7 @@ function Modern(d: TemplateData) {
       <section id="licence" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-12 sm:px-6 sm:py-14">
         <div className="grid gap-4 sm:grid-cols-2 sm:gap-6">
           <ModCard title="Drug Licence" rows={licenceRows(d)} />
-          <ModCard title="Registered Pharmacist" rows={pharmacistRows(d)} />
+          <ModCard title="Registered Pharmacist" rows={pharmacistRows(d)} photo={<PharmacistPhoto d={d} className="mb-4 h-20 w-20 rounded-2xl ring-1 ring-slate-100" />} />
         </div>
       </section>
 
@@ -634,10 +644,11 @@ function StatChip({ icon, value, label }: { icon: IconName; value: string; label
   );
 }
 
-function ModCard({ title, rows }: { title: string; rows: [string, string][] }) {
+function ModCard({ title, rows, photo }: { title: string; rows: [string, string][]; photo?: React.ReactNode }) {
   return (
     <div className="min-w-0 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-100 sm:p-6">
       <h3 className="mb-3 text-base font-bold text-emerald-700">{title}</h3>
+      {photo}
       <InfoRows rows={rows} dt="text-slate-400" dd="font-semibold text-slate-700" />
     </div>
   );
@@ -699,6 +710,7 @@ function Minimal(d: TemplateData) {
       {/* LICENSING */}
       <section id="licence" className="mx-auto max-w-3xl scroll-mt-20 border-t border-slate-200 px-4 py-12 sm:px-6 sm:py-14">
         <h2 className="text-xs font-medium uppercase tracking-[0.25em] text-slate-400">Licensing &amp; pharmacist</h2>
+        <PharmacistPhoto d={d} className="mt-8 h-24 w-24 grayscale" />
         <dl className="mt-8 grid gap-x-10 gap-y-7 sm:grid-cols-2">
           <MinRow label="Drug licence number(s)" value={d.licenceNumbers || "—"} />
           <MinRow label="Licence holder" value={d.licenceHolder || "—"} />
@@ -795,8 +807,8 @@ function Bold(d: TemplateData) {
 
       {/* HERO (dark, full-bleed, photo cover) */}
       <section className="relative overflow-hidden bg-slate-900 text-white">
-        {(d.shopImageSrc ?? d.photoSrc) && (
-          <Photo src={(d.shopImageSrc ?? d.photoSrc)!} alt="" className="absolute inset-0 h-full w-full object-cover opacity-60" />
+        {d.shopImageSrc && (
+          <Photo src={d.shopImageSrc} alt="" className="absolute inset-0 h-full w-full object-cover opacity-60" />
         )}
         <div className="absolute inset-0 bg-gradient-to-tr from-slate-900/90 via-slate-900/70 to-emerald-900/30" />
         <div className="relative mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24 lg:py-32">
@@ -828,7 +840,7 @@ function Bold(d: TemplateData) {
           <p className="mt-3 max-w-xl text-slate-400">Everything the FSDA asks us to publish — licence, licence holder and pharmacist — right here.</p>
           <div className="mt-8 grid gap-4 sm:grid-cols-2 sm:gap-5">
             <BoldCard title="Drug Licence" rows={licenceRows(d)} />
-            <BoldCard title="Registered Pharmacist" rows={pharmacistRows(d)} />
+            <BoldCard title="Registered Pharmacist" rows={pharmacistRows(d)} photo={<PharmacistPhoto d={d} className="mb-4 h-20 w-20 rounded-lg border-2 border-emerald-400" />} />
           </div>
         </div>
       </section>
@@ -909,10 +921,11 @@ function BoldStat({ value, label }: { value: string; label: string }) {
   );
 }
 
-function BoldCard({ title, rows }: { title: string; rows: [string, string][] }) {
+function BoldCard({ title, rows, photo }: { title: string; rows: [string, string][]; photo?: React.ReactNode }) {
   return (
     <div className="min-w-0 rounded-xl border-2 border-slate-700 bg-slate-800 p-5 sm:p-6">
       <h3 className="mb-3 text-sm font-black uppercase tracking-wider text-emerald-400">{title}</h3>
+      {photo}
       <InfoRows rows={rows} dt="text-slate-400" dd="font-bold text-white" />
     </div>
   );
@@ -1116,7 +1129,8 @@ function Warm(d: TemplateData) {
     { title: "A pharmacist who knows you", body: d.pharmacistName ? `${d.pharmacistName} is here to help and advise.` : "A registered pharmacist on hand to help and advise." },
     { title: "Licensed & open", body: "Our UP FSDA licence and pharmacist details are on this page for anyone to see." },
   ];
-  const archSrc = d.shopImageSrc ?? d.photoSrc;
+  // Storefront photo only — the pharmacist's portrait is shown with their details.
+  const archSrc = d.shopImageSrc;
   return (
     <>
       <StoreNav
@@ -1204,6 +1218,7 @@ function Warm(d: TemplateData) {
             </div>
             <div className="min-w-0">
               <h3 className="mb-3 font-serif text-lg font-bold text-amber-700">Registered Pharmacist</h3>
+              <PharmacistPhoto d={d} className="mb-4 h-20 w-20 rounded-full border-4 border-double border-amber-300" />
               <InfoRows rows={pharmacistRows(d)} dt="text-amber-900/50" dd="font-semibold text-amber-950" />
             </div>
           </div>
@@ -1374,7 +1389,7 @@ function Royal(d: TemplateData) {
       <section id="licence" className="scroll-mt-20 border-y border-white/10 bg-white/[0.03]">
         <div className="mx-auto grid max-w-6xl gap-4 px-4 py-12 sm:grid-cols-2 sm:gap-6 sm:px-6 sm:py-16">
           <RoyalCard title="Drug Licence" rows={licenceRows(d)} />
-          <RoyalCard title="Registered Pharmacist" rows={pharmacistRows(d)} />
+          <RoyalCard title="Registered Pharmacist" rows={pharmacistRows(d)} photo={<PharmacistPhoto d={d} className="mb-4 h-20 w-20 rounded-full ring-2 ring-fuchsia-300/60" />} />
         </div>
       </section>
 
@@ -1445,10 +1460,11 @@ function Royal(d: TemplateData) {
   );
 }
 
-function RoyalCard({ title, rows }: { title: string; rows: [string, string][] }) {
+function RoyalCard({ title, rows, photo }: { title: string; rows: [string, string][]; photo?: React.ReactNode }) {
   return (
     <div className="min-w-0 rounded-3xl bg-white/5 p-5 ring-1 ring-white/10 backdrop-blur sm:p-6">
       <h3 className="mb-3 text-xs font-bold uppercase tracking-widest text-fuchsia-300">{title}</h3>
+      {photo}
       <InfoRows rows={rows} dt="text-violet-300/70" dd="font-semibold text-white" />
     </div>
   );
