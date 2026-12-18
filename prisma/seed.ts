@@ -1,5 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import { randomBytes } from "node:crypto";
 import { seedMedicineCatalogue } from "./medicines";
 
 const prisma = new PrismaClient();
@@ -54,12 +55,15 @@ async function seedDemoStore() {
     },
   });
 
-  const password = await bcrypt.hash("demo1234", 10);
+  // Never a fixed, published password: the demo store is a live showcase, so a
+  // known login would let anyone edit it. Use DEMO_PASSWORD or a random one.
+  const rawPassword = process.env.DEMO_PASSWORD || randomBytes(12).toString("base64url");
+  const password = await bcrypt.hash(rawPassword, 10);
   await prisma.user.create({ data: { email, password, storeId: store.id } });
 
   console.log("Seeded demo store:");
   console.log("  Public page: /s/sunrise-medical");
-  console.log("  Login:       demo@medistore.in / demo1234");
+  console.log(`  Login:       ${email}` + (process.env.DEMO_PASSWORD ? " (password from DEMO_PASSWORD)" : ` / ${rawPassword}`));
 }
 
 /**

@@ -22,3 +22,6 @@ next-env.d.ts
 
 # large catalogue CSV (seeded directly into MySQL; keep local)
 /prisma/data/
+
+# local demo images and the demo login (never commit)
+/.demo-assets/

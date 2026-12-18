@@ -4,9 +4,9 @@ import { loginAction } from "@/app/actions";
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; deleted?: string }>;
+  searchParams: Promise<{ error?: string }>;
 }) {
-  const { error, deleted } = await searchParams;
+  const { error } = await searchParams;
   const errorMsg =
     error === "ratelimited"
       ? "Too many attempts. Please wait a few minutes and try again."
@@ -17,15 +17,6 @@ export default async function LoginPage({
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6">
       <h1 className="text-2xl font-bold">Log in</h1>
-      <p className="mt-1 text-sm text-slate-500">
-        Demo: <code>demo@medistore.in</code> / <code>demo1234</code>
-      </p>
-
-      {deleted && (
-        <p className="mt-4 rounded-lg bg-emerald-50 px-4 py-2 text-sm text-emerald-700">
-          Your store and account have been permanently deleted.
-        </p>
-      )}
 
       {errorMsg && (
         <p className="mt-4 rounded-lg bg-red-50 px-4 py-2 text-sm text-red-700">

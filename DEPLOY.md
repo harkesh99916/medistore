@@ -84,7 +84,7 @@ curl -s "https://YOURDOMAIN/api/cron/reminders?secret=YOUR_CRON_SECRET"
 ## After it's live — smoke test
 
 1. Open `https://YOURDOMAIN` — landing page loads.
-2. Log in with the seeded demo (`demo@medistore.in` / `demo1234`), or sign up a real store.
+2. Log in with the seeded demo `demo@medistore.in` (the seed prints a random password, or set `DEMO_PASSWORD`).
 3. Dashboard → **Stock** → search "dolo" — catalogue results appear → tap **Add**.
 4. Open the public page `https://YOURDOMAIN/s/sunrise-medical` and the QR standee.
 5. **Delete the demo store** before real use (it has a public page).

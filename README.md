@@ -51,7 +51,7 @@ npm run dev
 Open http://localhost:3000
 
 - Demo public page: `/s/sunrise-medical`
-- Demo login: `demo@medistore.in` / `demo1234`
+- Demo login: `demo@medistore.in`; the seed prints a random password (or set `DEMO_PASSWORD`)
 
 ## WhatsApp reminders
 
