@@ -9,7 +9,8 @@ import { prisma } from "@/lib/db";
 import { createSession, destroySession, getSession, requireAdmin } from "@/lib/auth";
 import { MAX_PHOTO_BYTES, isAllowedPhotoMime } from "@/lib/photo";
 import { sendReminderForStore } from "@/lib/reminders";
-import { rateLimit } from "@/lib/ratelimit";
+import { rateLimit, clientIpFrom } from "@/lib/ratelimit";
+import { periodMonthIST } from "@/lib/billing";
 import {
   parseTable,
   detectSource,
@@ -105,13 +106,15 @@ export async function loginAction(formData: FormData) {
   const email = String(formData.get("email") || "").trim().toLowerCase();
   const password = String(formData.get("password") || "");
 
-  // Rate-limit per IP+email (5 / 10 min) AND per IP overall (30 / 10 min), so
-  // spraying many different emails from one IP is also throttled.
-  const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  // Rate-limit per IP+email (5 / 10 min), per IP overall (30 / 10 min), and per
+  // email from anywhere (20 / 10 min). The per-email cap holds even if an
+  // attacker cycles through many IPs, so one account can't be brute-forced.
+  const ip = clientIpFrom((await headers()).get("x-forwarded-for"));
   const window = 10 * 60 * 1000;
   if (
     !rateLimit(`login:${ip}:${email}`, 5, window) ||
-    !rateLimit(`login-ip:${ip}`, 30, window)
+    !rateLimit(`login-ip:${ip}`, 30, window) ||
+    !rateLimit(`login-email:${email}`, 20, window)
   ) {
     redirect("/login?error=ratelimited");
   }
@@ -240,6 +243,8 @@ export async function updateStoreAction(formData: FormData) {
   const templateInput = String(formData.get("template") || "").trim();
   const template = TEMPLATE_KEYS.includes(templateInput) ? templateInput : "classic";
 
+  // NB: `published` is deliberately not set here — only the admin publishes or
+  // unpublishes a store (e.g. for non-payment), so an owner save can't undo it.
   await prisma.store.update({
     where: { id: session!.storeId },
     data: {
@@ -249,7 +254,6 @@ export async function updateStoreAction(formData: FormData) {
       address: String(formData.get("address") || "").trim(),
       phone: String(formData.get("phone") || "").trim() || null,
       isHospital: formData.get("isHospital") === "on",
-      published: formData.get("published") === "on",
       template,
       ...shopFields,
     },
@@ -659,51 +663,9 @@ export async function removeProductAction(formData: FormData) {
   redirect("/dashboard/products?removed=1");
 }
 
-/**
- * Permanently delete the signed-in store, its account and all associated data.
- * Irreversible — the user must type their exact store name to confirm.
- */
-export async function deleteAccountAction(formData: FormData) {
-  const session = await getSession();
-  if (!session) redirect("/login");
-
-  const store = await prisma.store.findUnique({
-    where: { id: session!.storeId },
-    select: { name: true },
-  });
-  if (!store) {
-    // Store already gone — just clear the stale session.
-    await destroySession();
-    redirect("/login?deleted=1");
-  }
-
-  // Require an exact-name confirmation so this can't fire by accident.
-  const confirm = String(formData.get("confirm") || "").trim();
-  if (confirm !== store!.name.trim()) {
-    redirect("/dashboard/store?error=delconfirm");
-  }
-
-  // The store's children (pharmacist, stock, imports, reminder logs, uploads)
-  // cascade on delete; the User row references the store with no cascade, so it
-  // must be removed first. Do both in one transaction.
-  await prisma.$transaction([
-    prisma.user.deleteMany({ where: { storeId: session!.storeId } }),
-    prisma.store.delete({ where: { id: session!.storeId } }),
-  ]);
-
-  await destroySession();
-  redirect("/login?deleted=1");
-}
-
 /* ========================================================================== */
 /* Admin panel — store management + manual payment ledger (admin-only)        */
 /* ========================================================================== */
-
-/** Current month as "YYYY-MM" (server local time). */
-function currentPeriodMonth(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-}
 
 /** Admin: publish / unpublish a store and update its monthly fee. */
 export async function adminUpdateStoreAction(formData: FormData) {
@@ -800,7 +762,7 @@ export async function addPaymentAction(formData: FormData) {
   const store = await prisma.store.findUnique({ where: { id: storeId }, select: { monthlyFee: true } });
   if (!store) redirect("/admin");
 
-  const periodMonth = String(formData.get("periodMonth") || "").trim() || currentPeriodMonth();
+  const periodMonth = String(formData.get("periodMonth") || "").trim() || periodMonthIST();
   const amount = parseNum(formData.get("amount")) ?? store!.monthlyFee;
   const method = String(formData.get("method") || "").trim() || null;
   const note = String(formData.get("note") || "").trim() || null;

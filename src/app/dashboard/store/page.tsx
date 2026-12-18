@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { updateStoreAction, deleteAccountAction } from "@/app/actions";
+import { updateStoreAction } from "@/app/actions";
 import { pharmacistPhotoSrc, shopImageSrc } from "@/lib/photo";
 import { TEMPLATES } from "@/app/s/[slug]/templates";
 
@@ -10,7 +10,6 @@ export const dynamic = "force-dynamic";
 const ERRORS: Record<string, string> = {
   phototype: "Photo must be a JPG, PNG, WEBP or GIF image (SVG is not allowed).",
   photosize: "Photo is too large. Please use an image under 2 MB.",
-  delconfirm: "Store not deleted — the name you typed didn't match exactly.",
 };
 
 export default async function StoreDetailsPage({
@@ -164,11 +163,17 @@ export default async function StoreDetailsPage({
             name="isHospital"
             defaultChecked={store.isHospital}
           />
-          <Checkbox
-            label="Publish my public page"
-            name="published"
-            defaultChecked={store.published}
-          />
+          {/* Publishing is controlled by MediStore (admin), not the owner. */}
+          <p className="text-sm text-slate-600">
+            Public page:{" "}
+            {store.published ? (
+              <strong className="text-emerald-700">Live</strong>
+            ) : (
+              <strong className="text-amber-700">Not published yet</strong>
+            )}
+            {" "}— MediStore publishes your page once the details are complete. Contact us
+            to publish, unpublish or close your account.
+          </p>
         </Section>
 
         <Section title="Public page design">
@@ -226,32 +231,6 @@ export default async function StoreDetailsPage({
         </button>
       </form>
 
-      {/* Danger zone — permanent account/store deletion */}
-      <fieldset className="rounded-xl border border-red-200 bg-red-50/50 p-5">
-        <legend className="px-1 text-sm font-semibold text-red-600">Danger zone</legend>
-        <p className="text-sm text-slate-600">
-          Permanently delete this store, its account and all data — stock,
-          pharmacist details, imports and reminder history. Your public page and
-          QR standee will stop working immediately.{" "}
-          <strong className="text-red-700">This cannot be undone.</strong>
-        </p>
-        <form action={deleteAccountAction} className="mt-4 space-y-3">
-          <label className="block">
-            <span className="text-sm font-medium">
-              Type your store name <strong>{store.name}</strong> to confirm
-            </span>
-            <input
-              name="confirm"
-              autoComplete="off"
-              placeholder={store.name}
-              className="mt-1 w-full rounded-lg border border-red-300 px-3 py-2 outline-none focus:border-red-500"
-            />
-          </label>
-          <button className="rounded-lg bg-red-600 px-5 py-2.5 font-semibold text-white hover:bg-red-700">
-            Delete store &amp; account
-          </button>
-        </form>
-      </fieldset>
     </div>
   );
 }

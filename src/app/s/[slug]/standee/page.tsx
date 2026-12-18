@@ -17,11 +17,10 @@ export default async function StandeePage({
   const store = await prisma.store.findUnique({ where: { slug } });
   if (!store) notFound();
 
-  // Drafts are hidden from the public, but the signed-in owner may preview their
-  // own standee before publishing (the dashboard links here).
+  // Drafts are hidden from the public; the signed-in owner and the admin may preview.
   if (!store.published) {
     const session = await getSession();
-    if (session?.storeId !== store.id) notFound();
+    if (!session || !(session.isAdmin || session.storeId === store.id)) notFound();
   }
 
   const base = publicBaseUrl();

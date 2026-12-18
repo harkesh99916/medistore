@@ -51,7 +51,9 @@ describe("daysSince / relativeDays / stockIsFresh (time frozen)", () => {
       assert.equal(stockIsFresh(new Date(NOW)), true);
       assert.equal(stockIsFresh(new Date(NOW - 7 * DAY)), true);
     });
-    test("stale from 8 days", () => {
+    test("stale as soon as 7 days have passed (not at 8)", () => {
+      assert.equal(stockIsFresh(new Date(NOW - 7 * DAY - 60 * 1000)), false);
+      assert.equal(stockIsFresh(new Date(NOW - 7.5 * DAY)), false);
       assert.equal(stockIsFresh(new Date(NOW - 8 * DAY)), false);
     });
   });

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
+import { periodMonthIST } from "@/lib/billing";
 import {
   adminUpdateStoreAction,
   adminDeleteStoreAction,
@@ -11,10 +12,6 @@ import {
 import { shopImageSrc } from "@/lib/photo";
 
 export const dynamic = "force-dynamic";
-
-function periodMonth(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-}
 
 const NOTICES: Record<string, string> = {
   created: "Store created. Share the login with the owner.",
@@ -49,7 +46,7 @@ export default async function ManageStorePage({
   });
   if (!store) notFound();
 
-  const thisMonth = periodMonth(new Date());
+  const thisMonth = periodMonthIST();
   const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
   const shopSrc = shopImageSrc(store.id, store, store.updatedAt.getTime());
 

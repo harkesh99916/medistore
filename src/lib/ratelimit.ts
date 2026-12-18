@@ -39,3 +39,19 @@ export function rateLimit(key: string, limit: number, windowMs: number): boolean
   entry.count += 1;
   return true;
 }
+
+/**
+ * Best-effort client IP from X-Forwarded-For.
+ *
+ * The LEFTMOST entry is whatever the client chose to send, so keying a rate
+ * limit on it lets an attacker rotate a fake header and never get throttled.
+ * The RIGHTMOST entry is the one added by our own reverse proxy (LiteSpeed on
+ * Hostinger) — the address that actually connected — so use that.
+ */
+export function clientIpFrom(xForwardedFor: string | null | undefined): string {
+  const parts = (xForwardedFor ?? "")
+    .split(",")
+    .map((p) => p.trim())
+    .filter(Boolean);
+  return parts[parts.length - 1] || "unknown";
+}

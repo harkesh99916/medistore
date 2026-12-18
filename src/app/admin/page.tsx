@@ -1,11 +1,8 @@
 import Link from "next/link";
 import { prisma } from "@/lib/db";
+import { periodMonthIST } from "@/lib/billing";
 
 export const dynamic = "force-dynamic";
-
-function periodMonth(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-}
 
 const NOTICES: Record<string, string> = {
   deleted: "Store deleted.",
@@ -18,7 +15,7 @@ export default async function AdminStoresPage({
 }) {
   const sp = await searchParams;
   const notice = sp.deleted ? NOTICES.deleted : null;
-  const thisMonth = periodMonth(new Date());
+  const thisMonth = periodMonthIST();
 
   const stores = await prisma.store.findMany({
     orderBy: { createdAt: "desc" },

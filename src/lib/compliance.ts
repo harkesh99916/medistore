@@ -32,9 +32,11 @@ export function formatDateIST(date: Date): string {
   return date.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" });
 }
 
-export function stockIsFresh(stockUpdatedAt: Date | null): boolean {
+/** Fresh = updated within the last 7 full days (exact time, not whole days —
+ * comparing floored days let stock up to 7 days 23 hours old count as fresh). */
+export function stockIsFresh(stockUpdatedAt: Date | null, now: number = Date.now()): boolean {
   if (!stockUpdatedAt) return false;
-  return daysSince(stockUpdatedAt) <= STOCK_FRESH_DAYS;
+  return now - stockUpdatedAt.getTime() <= STOCK_FRESH_DAYS * 24 * 60 * 60 * 1000;
 }
 
 export function buildChecklist(
@@ -67,7 +69,7 @@ export function buildChecklist(
     {
       label: "Website published",
       done: store.published,
-      hint: "Turn on in Store details once everything is filled",
+      hint: "MediStore publishes your page once everything above is filled",
     },
   ];
 }

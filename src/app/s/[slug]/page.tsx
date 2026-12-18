@@ -69,12 +69,12 @@ export default async function StorePublicPage({
 
   if (!store) notFound();
 
-  // Drafts are hidden from the public, but the signed-in owner may preview their
-  // own store before publishing (the dashboard links here).
+  // Drafts are hidden from the public, but the signed-in owner (from the
+  // dashboard) and the admin (from the admin panel) may preview them.
   let isDraftPreview = false;
   if (!store.published) {
     const session = await getSession();
-    if (session?.storeId === store.id) {
+    if (session && (session.isAdmin || session.storeId === store.id)) {
       isDraftPreview = true;
     } else {
       notFound();
