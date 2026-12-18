@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ImageInput } from "@/components/ImageInput";
 import { requireAdmin } from "@/lib/auth";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
@@ -166,12 +167,7 @@ export default async function ManageStorePage({
                 </div>
               )}
               <div className="flex-1 space-y-2">
-                <input
-                  type="file"
-                  name="shopImageFile"
-                  accept="image/*"
-                  className="block w-full text-sm"
-                />
+                <ImageInput name="shopImageFile" className="block w-full text-sm" />
                 <p className="text-xs text-slate-400">Upload a JPG/PNG/WebP under 2 MB.</p>
                 {shopSrc && (
                   <label className="flex items-center gap-2 text-xs text-slate-500">

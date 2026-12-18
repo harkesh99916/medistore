@@ -1,12 +1,12 @@
 import { prisma } from "@/lib/db";
-import { isAllowedPhotoMime } from "@/lib/photo";
-import { canViewStoreImages, imageCacheControl } from "@/lib/photoAccess";
+import { canViewStoreImages } from "@/lib/photoAccess";
+import { photoResponse } from "@/lib/photoResponse";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(
-  _req: Request,
+  req: Request,
   { params }: { params: Promise<{ storeId: string }> },
 ) {
   const { storeId } = await params;
@@ -21,17 +21,5 @@ export async function GET(
     return new Response("Not found", { status: 404 });
   }
 
-  const contentType = isAllowedPhotoMime(store.shopImageMime)
-    ? store.shopImageMime
-    : "application/octet-stream";
-
-  const body = new Uint8Array(store.shopImageData);
-  return new Response(body, {
-    headers: {
-      "Content-Type": contentType,
-      "Content-Security-Policy": "default-src 'none'; sandbox",
-      "X-Content-Type-Options": "nosniff",
-      "Cache-Control": imageCacheControl(store.published),
-    },
-  });
+  return photoResponse(req, store.shopImageData, store.shopImageMime);
 }

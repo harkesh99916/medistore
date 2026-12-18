@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { ImageInput } from "@/components/ImageInput";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { addProductAction, updateProductAction, removeProductAction } from "@/app/actions";
@@ -248,8 +249,8 @@ function ProductFields({ p, hasImage }: { p?: ProductRow; hasImage?: boolean }) 
 
       <div className="space-y-2">
         <span className="text-sm font-medium">Product image</span>
-        <input type="file" name="imageFile" accept="image/*" className="block w-full text-sm" />
-        <p className="text-xs text-slate-400">Upload a JPG/PNG under 2 MB. Leave empty to keep the current image.</p>
+        <ImageInput name="imageFile" className="block w-full text-sm" />
+        <p className="text-xs text-slate-400">Upload a JPG or PNG — large phone photos are resized automatically. Leave empty to keep the current image.</p>
         {hasImage && (
           <label className="flex items-center gap-2 text-xs text-slate-500">
             <input type="checkbox" name="removeImage" className="h-4 w-4 rounded border-slate-300" />

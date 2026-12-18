@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { ImageInput } from "@/components/ImageInput";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { updateStoreAction } from "@/app/actions";
@@ -87,14 +88,9 @@ export default async function StoreDetailsPage({
                 </div>
               )}
               <div className="flex-1 space-y-2">
-                <input
-                  type="file"
-                  name="pharmacistPhotoFile"
-                  accept="image/*"
-                  className="block w-full text-sm"
-                />
+                <ImageInput name="pharmacistPhotoFile" className="block w-full text-sm" />
                 <p className="text-xs text-slate-400">
-                  Upload a JPG/PNG under 2 MB. Leave empty to keep the current photo.
+                  Upload a JPG or PNG — large phone photos are resized automatically. Leave empty to keep the current photo.
                 </p>
                 {photoSrc && (
                   <label className="flex items-center gap-2 text-xs text-slate-500">
@@ -135,9 +131,9 @@ export default async function StoreDetailsPage({
               </div>
             )}
             <div className="flex-1 space-y-2">
-              <input type="file" name="shopImageFile" accept="image/*" className="block w-full text-sm" />
+              <ImageInput name="shopImageFile" className="block w-full text-sm" />
               <p className="text-xs text-slate-400">
-                Upload a JPG/PNG under 2 MB. Leave empty to keep the current photo.
+                Upload a JPG or PNG — large phone photos are resized automatically. Leave empty to keep the current photo.
               </p>
               {shopSrc && (
                 <label className="flex items-center gap-2 text-xs text-slate-500">

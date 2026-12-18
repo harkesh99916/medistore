@@ -13,8 +13,3 @@ export async function canViewStoreImages(storeId: string, published: boolean): P
   const session = await getSession();
   return !!session && (session.isAdmin || session.storeId === storeId);
 }
-
-/** Draft images are per-user, so they must never sit in a shared cache. */
-export function imageCacheControl(published: boolean): string {
-  return published ? "no-cache" : "private, no-cache";
-}
