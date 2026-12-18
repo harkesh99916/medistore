@@ -29,7 +29,10 @@ export async function generateMetadata({
   const { slug } = await params;
   const store = await prisma.store.findUnique({
     where: { slug },
-    select: { id: true, name: true, address: true, published: true, isHospital: true },
+    select: {
+      id: true, slug: true, name: true, address: true, published: true, isHospital: true,
+      shopImageMime: true, shopImageUrl: true, updatedAt: true,
+    },
   });
   if (!store) {
     return { title: "Store not found", robots: { index: false, follow: false } };
@@ -49,10 +52,25 @@ export async function generateMetadata({
   const description =
     `${kind}${place ? ` at ${place}` : ""}. Drug licence, registered pharmacist and ` +
     `current medicine stock, published for UP FSDA transparency.`;
+  // One canonical address per store: design previews (?t=), ?preview=1 and
+  // other casings of the slug all point search engines here.
+  const canonical = `/s/${store.slug}`;
+  // Link-preview picture (WhatsApp, Facebook…): the shop photo when there is one.
+  const shot = shopImageSrc(store.id, store, store.updatedAt.getTime());
+  const image = shot && (shot.startsWith("/") || shot.startsWith("https://")) ? shot : null;
+  const desc = description.length > 300 ? `${description.slice(0, 297)}...` : description;
   return {
     title: store.name,
-    description: description.length > 300 ? `${description.slice(0, 297)}...` : description,
-    openGraph: { title: store.name, description, type: "website" },
+    description: desc,
+    alternates: { canonical },
+    openGraph: {
+      title: store.name,
+      description: desc,
+      type: "website",
+      url: canonical,
+      ...(image ? { images: [{ url: image, alt: store.name }] } : {}),
+    },
+    twitter: { card: image ? "summary_large_image" : "summary", title: store.name, description: desc },
   };
 }
 

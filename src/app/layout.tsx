@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { publicBaseUrl } from "@/lib/baseUrl";
 
 export const metadata: Metadata = {
+  // Absolute base for canonical / og:image URLs (WhatsApp needs absolute ones).
+  metadataBase: new URL(publicBaseUrl()),
   title: "MediStore Compliance",
   description:
     "FSDA-compliant public websites for medical stores in Uttar Pradesh.",

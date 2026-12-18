@@ -53,7 +53,7 @@ export default function QuickAdd() {
       } finally {
         if (!ctrl.signal.aborted) setLoading(false);
       }
-    }, 250);
+    }, 300);
     return () => {
       clearTimeout(id);
       ctrl.abort();

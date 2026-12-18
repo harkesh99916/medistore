@@ -170,6 +170,10 @@ model Medicine {
   unit         String? // default stock unit, e.g. "strips"
 
   @@index([name])
+  // Prefix indexes so "starts with" search by brand or salt is an index lookup
+  // instead of a scan of the ~240k-row catalogue.
+  @@index([brand])
+  @@index([generic(length: 64)])
 }
 
 // One row per weekly stock refresh — its createdAt is the "last updated" proof
