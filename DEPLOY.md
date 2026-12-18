@@ -38,12 +38,23 @@ NEXT_PUBLIC_BASE_URL="https://YOURDOMAIN"
 CRON_SECRET="<paste the generated CRON_SECRET>"
 WHATSAPP_TOKEN=""
 WHATSAPP_PHONE_NUMBER_ID=""
+WHATSAPP_TEMPLATE=""
+WHATSAPP_TEMPLATE_LANG="en"
 ```
 
 - Replace `DB_USER` / `DB_PASSWORD` / `DB_NAME` with the values from step 1.
 - Replace `YOURDOMAIN` with your real domain (used for the public links and QR standee).
-- Leave the two WhatsApp values blank to run reminders in **dry-run** mode until you have an
-  approved Meta template.
+- Leave the WhatsApp values blank to run reminders in **dry-run** mode until you have an
+  approved Meta template. Reminders are messages the business starts, so WhatsApp only
+  accepts an **approved template** (plain text is rejected outside the 24-hour reply window).
+  Create a *Utility* template in WhatsApp Manager, for example:
+
+  > Reminder from your FSDA compliance portal for {{1}}. Your medicine stock was last
+  > updated {{2}}. UP FSDA requires stock to be refreshed at least every 7 days. Please
+  > update now: {{3}}
+
+  Once approved, put its name in `WHATSAPP_TEMPLATE` (and its language code in
+  `WHATSAPP_TEMPLATE_LANG`). Without it, real sends are skipped and logged as failed.
 
 ## 4. Install, create tables, seed, build  *(SSH, from the app root)*
 

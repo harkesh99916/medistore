@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { unifyCategories } from "@/lib/categories";
 import { ImageInput } from "@/components/ImageInput";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -55,7 +56,7 @@ export default async function ProductsPage({
 
   // Group by category for the list below.
   const byCategory = new Map<string, ProductRow[]>();
-  for (const p of products) {
+  for (const p of unifyCategories(products)) {
     const list = byCategory.get(p.category) ?? [];
     list.push(p);
     byCategory.set(p.category, list);
@@ -83,7 +84,7 @@ export default async function ProductsPage({
       )}
 
       <datalist id="category-suggestions">
-        {CATEGORY_SUGGESTIONS.map((c) => (
+        {[...byCategory.keys(), ...CATEGORY_SUGGESTIONS.filter((c) => !byCategory.has(c))].map((c) => (
           <option key={c} value={c} />
         ))}
       </datalist>

@@ -1,10 +1,26 @@
 import { prisma } from "@/lib/db";
 import { publicBaseUrl } from "@/lib/baseUrl";
-import { stockIsFresh, daysSince, relativeDays, STOCK_FRESH_WINDOW_DAYS } from "@/lib/compliance";
-import { sendWhatsApp } from "@/lib/whatsapp";
+import { daysSince, relativeDays, STOCK_FRESH_WINDOW_DAYS } from "@/lib/compliance";
+import { sendWhatsApp, reminderTemplateName, whatsappConfigured } from "@/lib/whatsapp";
 
 // Don't re-send a reminder to the same store within this many days.
-export const REMINDER_COOLDOWN_DAYS = 3;
+export const REMINDER_COOLDOWN_DAYS = 2;
+
+// Start reminding this many days after the last stock update — before the
+// 7-day freshness window runs out, so the shop can update in time instead of
+// hearing about it once its public page has already gone stale.
+export const REMIND_AFTER_DAYS = STOCK_FRESH_WINDOW_DAYS - 2;
+
+/** True once stock is REMIND_AFTER_DAYS old (or was never uploaded). */
+export function stockNeedsReminder(stockUpdatedAt: Date | null, now: number = Date.now()): boolean {
+  if (!stockUpdatedAt) return true;
+  return now - stockUpdatedAt.getTime() >= REMIND_AFTER_DAYS * 24 * 60 * 60 * 1000;
+}
+
+/** Placeholder {{2}} of the approved template: when stock was last updated. */
+export function lastUpdatedPhrase(lastUpload: Date | null): string {
+  return lastUpload ? relativeDays(lastUpload) : "never";
+}
 
 function baseUrl(): string {
   return publicBaseUrl();
@@ -51,8 +67,35 @@ async function dispatch(
     return { storeId: store.id, name: store.name, status: "failed", detail: "No WhatsApp number" };
   }
 
-  const message = buildReminderMessage(store.name, lastUpload, `${baseUrl()}/dashboard/stock`);
-  const result = await sendWhatsApp(store.whatsappNumber, message);
+  const link = `${baseUrl()}/dashboard/stock`;
+  const message = buildReminderMessage(store.name, lastUpload, link);
+
+  // A reminder is a message WE start, so WhatsApp only accepts an approved
+  // template (free text is rejected outside the 24-hour reply window).
+  const templateName = reminderTemplateName();
+  if (whatsappConfigured() && !templateName) {
+    const outcome: ReminderOutcome = {
+      storeId: store.id,
+      name: store.name,
+      status: "failed",
+      detail: "WHATSAPP_TEMPLATE not set — WhatsApp rejects reminder text without an approved template",
+    };
+    await prisma.reminderLog.create({
+      data: { storeId: store.id, channel: "whatsapp", to: store.whatsappNumber, status: "failed", detail: outcome.detail },
+    });
+    return outcome;
+  }
+  const result = await sendWhatsApp(
+    store.whatsappNumber,
+    message,
+    templateName
+      ? {
+          name: templateName,
+          language: process.env.WHATSAPP_TEMPLATE_LANG?.trim() || "en",
+          params: [store.name, lastUpdatedPhrase(lastUpload), link],
+        }
+      : undefined,
+  );
   const status: ReminderOutcome["status"] = result.ok
     ? result.dryRun
       ? "dryrun"
@@ -80,7 +123,8 @@ async function dispatch(
 }
 
 /**
- * Scan all opted-in, published stores and remind those whose stock is stale and
+ * Scan all opted-in, published stores and remind those whose stock is due
+ * (REMIND_AFTER_DAYS old) or stale and
  * who haven't been reminded recently. `force` ignores the staleness/cooldown
  * checks (used by scheduled catch-up runs or manual triggers).
  */
@@ -93,7 +137,7 @@ export async function runStockReminders(opts?: { force?: boolean }): Promise<Sum
 
   for (const store of stores) {
     const lastUpload = store.stockUpdatedAt;
-    const needs = !stockIsFresh(store.stockUpdatedAt);
+    const needs = stockNeedsReminder(store.stockUpdatedAt);
     const recentlyReminded =
       store.lastReminderAt !== null && daysSince(store.lastReminderAt) < REMINDER_COOLDOWN_DAYS;
 

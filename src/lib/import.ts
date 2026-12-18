@@ -202,13 +202,27 @@ export type ImportedItem = {
   quantity: number | null;
 };
 
+/** Tidy a medicine name: trimmed, single spaces. */
+export function cleanName(name: string): string {
+  return name.normalize("NFKC").replace(/\s+/g, " ").trim();
+}
+
+/**
+ * Key for "is this the same medicine?": ignores capitals and extra spaces, so a
+ * billing export's "DOLO  650" matches the "Dolo 650" already in stock (the
+ * database itself compares names case-insensitively, so Quick Add already did).
+ */
+export function nameKey(name: string): string {
+  return cleanName(name).toLowerCase();
+}
+
 export function rowToItem(row: string[], mapping: Mapping): ImportedItem | null {
   const get = (field: string): string => {
     const i = mapping[field];
     return i != null && i >= 0 && i < row.length ? (row[i] ?? "").trim() : "";
   };
 
-  const name = get("name");
+  const name = cleanName(get("name"));
   if (!name) return null;
 
   return {

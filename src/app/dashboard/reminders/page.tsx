@@ -148,7 +148,7 @@ export default async function RemindersPage({
         Automatic sending: schedule a daily call to{" "}
         <code>GET /api/cron/reminders</code> with header{" "}
         <code>Authorization: Bearer &lt;CRON_SECRET&gt;</code> (e.g. Vercel Cron or any scheduler).
-        Stores with stale stock that haven&apos;t been reminded in the last few days are messaged.
+        Stores whose stock is 5 or more days old (due within 2 days, or already stale) and that haven&apos;t been reminded in the last 2 days are messaged.
       </p>
     </div>
   );

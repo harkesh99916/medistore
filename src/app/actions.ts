@@ -21,9 +21,12 @@ import {
   MAX_IMPORT_ROWS,
   MAX_IMPORT_BYTES,
   UnsupportedFileError,
+  cleanName,
+  nameKey,
   type Mapping,
 } from "@/lib/import";
 import { slugify, normalizeCustomSlug } from "@/lib/slug";
+import { matchCategory } from "@/lib/categories";
 
 /** Result of adminCreateStoreAction, for the client create form (useActionState). */
 export type NewStoreState = {
@@ -343,7 +346,7 @@ export async function addStockItemAction(formData: FormData) {
   const session = await getSession();
   if (!session) redirect("/login");
 
-  const name = String(formData.get("name") || "").trim();
+  const name = cleanName(String(formData.get("name") || ""));
   if (!name) return;
 
   const quantity = parseQty(formData.get("quantity"));
@@ -485,11 +488,12 @@ export async function confirmImportAction(formData: FormData) {
   // keep the first non-empty value for every other field. Without this, a name
   // listed twice would create duplicate rows (replace) or lose a quantity because
   // both updates run against the same pre-fetch snapshot (merge).
+  // Names match ignoring capitals and extra spaces ("DOLO  650" = "Dolo 650").
   const byNameInFile = new Map<string, (typeof mapped)[number]>();
   for (const item of mapped) {
-    const prev = byNameInFile.get(item.name);
+    const prev = byNameInFile.get(nameKey(item.name));
     if (!prev) {
-      byNameInFile.set(item.name, { ...item });
+      byNameInFile.set(nameKey(item.name), { ...item });
       continue;
     }
     prev.quantity = (prev.quantity ?? 0) + (item.quantity ?? 0);
@@ -509,10 +513,10 @@ export async function confirmImportAction(formData: FormData) {
     const existingItems = await prisma.stockItem.findMany({
       where: { storeId: session!.storeId },
     });
-    const byName = new Map(existingItems.map((i) => [i.name, i]));
+    const byName = new Map(existingItems.map((i) => [nameKey(i.name), i]));
 
     const ops: Prisma.PrismaPromise<unknown>[] = items.map((item) => {
-      const existing = byName.get(item.name);
+      const existing = byName.get(nameKey(item.name));
       if (existing) {
         return prisma.stockItem.update({
           where: { id: existing.id },
@@ -616,12 +620,24 @@ async function readProductImageFields(
   return fields;
 }
 
+/** Save under the store's existing spelling of a category ("joint pain" → "Joint Pain"). */
+async function storeCategory(storeId: string, input: string, excludeId?: string): Promise<string> {
+  if (!input.trim()) return "";
+  const rows = await prisma.product.findMany({
+    // When editing, ignore the product itself so its own spelling can be fixed.
+    where: { storeId, ...(excludeId ? { id: { not: excludeId } } : {}) },
+    distinct: ["category"],
+    select: { category: true },
+  });
+  return matchCategory(input, rows.map((r) => r.category));
+}
+
 export async function addProductAction(formData: FormData) {
   const session = await getSession();
   if (!session) redirect("/login");
 
   const name = String(formData.get("name") || "").trim();
-  const category = String(formData.get("category") || "").trim();
+  const category = await storeCategory(session!.storeId, String(formData.get("category") || ""));
   const sellingPrice = parseNum(formData.get("sellingPrice"));
   if (!name || !category || sellingPrice == null) {
     redirect("/dashboard/products?error=missing");
@@ -655,7 +671,7 @@ export async function updateProductAction(formData: FormData) {
 
   const id = String(formData.get("id") || "");
   const name = String(formData.get("name") || "").trim();
-  const category = String(formData.get("category") || "").trim();
+  const category = await storeCategory(session!.storeId, String(formData.get("category") || ""), id);
   const sellingPrice = parseNum(formData.get("sellingPrice"));
   if (!id || !name || !category || sellingPrice == null) {
     redirect("/dashboard/products?error=missing");

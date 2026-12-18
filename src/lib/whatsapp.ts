@@ -28,18 +28,68 @@ export function whatsappConfigured(): boolean {
   return !!(process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID);
 }
 
+export type WhatsAppTemplate = {
+  /** Approved template name in WhatsApp Manager. */
+  name: string;
+  /** Template language code, e.g. "en" or "hi". */
+  language: string;
+  /** Values for the body placeholders {{1}}, {{2}}… in order. */
+  params: string[];
+};
+
 /**
- * Send a WhatsApp text via the Meta Cloud API. When credentials are not set
- * (local dev / before onboarding a BSP), it falls back to a dry run that logs
- * the message instead of sending, so the whole flow is testable offline.
+ * The reminder template configured on the server, if any. Messages a business
+ * starts (like the weekly reminder) must use a template Meta has approved;
+ * plain text is only accepted within 24 hours of the customer writing to us.
  */
-export async function sendWhatsApp(to: string, body: string): Promise<WhatsAppResult> {
+export function reminderTemplateName(): string | null {
+  return process.env.WHATSAPP_TEMPLATE?.trim() || null;
+}
+
+/** Template parameters may not contain newlines, tabs or 4+ spaces in a row. */
+function templateParam(s: string): string {
+  return s.replace(/[\n\t]+/g, " ").replace(/ {4,}/g, "   ").trim() || "-";
+}
+
+/** Cloud API request body: a template when given, else plain text. */
+export function buildWhatsAppPayload(number: string, body: string, template?: WhatsAppTemplate) {
+  if (template) {
+    return {
+      messaging_product: "whatsapp",
+      to: number,
+      type: "template",
+      template: {
+        name: template.name,
+        language: { code: template.language },
+        components: [
+          {
+            type: "body",
+            parameters: template.params.map((text) => ({ type: "text", text: templateParam(text) })),
+          },
+        ],
+      },
+    };
+  }
+  return { messaging_product: "whatsapp", to: number, type: "text", text: { body } };
+}
+
+/**
+ * Send a WhatsApp message via the Meta Cloud API — an approved template when
+ * one is passed, otherwise plain text. When credentials are not set (local dev
+ * / before onboarding), it falls back to a dry run that logs the message
+ * instead of sending, so the whole flow is testable offline.
+ */
+export async function sendWhatsApp(
+  to: string,
+  body: string,
+  template?: WhatsAppTemplate,
+): Promise<WhatsAppResult> {
   const number = whatsappDigits(to);
   if (!number) return { ok: false, dryRun: false, detail: "No phone number" };
 
   if (!whatsappConfigured()) {
     // eslint-disable-next-line no-console
-    console.log(`[whatsapp:dry-run] -> ${number}\n${body}\n`);
+    console.log(`[whatsapp:dry-run] -> ${number}${template ? ` (template ${template.name})` : ""}\n${body}\n`);
     return { ok: true, dryRun: true, detail: "Dry run (WhatsApp not configured)" };
   }
 
@@ -53,19 +103,14 @@ export async function sendWhatsApp(to: string, body: string): Promise<WhatsAppRe
         Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({
-        messaging_product: "whatsapp",
-        to: number,
-        type: "text",
-        text: { body },
-      }),
+      body: JSON.stringify(buildWhatsAppPayload(number, body, template)),
     });
 
     if (!res.ok) {
       const text = await res.text();
       return { ok: false, dryRun: false, detail: `HTTP ${res.status}: ${text.slice(0, 200)}` };
     }
-    return { ok: true, dryRun: false, detail: "Sent" };
+    return { ok: true, dryRun: false, detail: template ? `Sent (template ${template.name})` : "Sent" };
   } catch (e) {
     return {
       ok: false,

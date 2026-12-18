@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { unifyCategories } from "@/lib/categories";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
@@ -113,7 +114,7 @@ export default async function StorePublicPage({
   const photoSrc = pharmacistPhotoSrc(store.id, store.pharmacist, store.updatedAt.getTime());
 
   // Public "Shop" catalog — store products grouped by category (separate from stock).
-  const catalogProducts: CatalogProduct[] = store.products.map((p) => ({
+  const catalogProducts: CatalogProduct[] = unifyCategories(store.products).map((p) => ({
     id: p.id,
     name: p.name,
     category: p.category,

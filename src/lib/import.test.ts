@@ -277,3 +277,12 @@ describe("file encodings and formats", () => {
     await assert.rejects(parseTable("renamed.csv", ole), UnsupportedFileError);
   });
 });
+
+import { cleanName, nameKey } from "./import";
+
+test("medicine names match ignoring capitals and extra spaces", () => {
+  assert.equal(nameKey("DOLO  650"), nameKey("Dolo 650"));
+  assert.equal(nameKey(" dolo 650 "), "dolo 650");
+  assert.notEqual(nameKey("Dolo 650"), nameKey("Dolo 500"));
+  assert.equal(cleanName("  Dolo\t 650 "), "Dolo 650");
+});

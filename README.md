@@ -56,11 +56,12 @@ Open http://localhost:3000
 ## WhatsApp reminders
 
 Stores set a WhatsApp number and opt-in under **Dashboard → Reminders**. When their stock
-goes stale (older than the weekly window) they get a reminder to re-upload.
+is 5 days old — 2 days before it goes stale — they get a reminder to re-upload.
 
 - **Sending:** `src/lib/whatsapp.ts` posts to the Meta WhatsApp Cloud API. With
   `WHATSAPP_TOKEN` / `WHATSAPP_PHONE_NUMBER_ID` unset it runs in **dry-run** mode — messages
-  are logged and recorded in `ReminderLog` but not sent.
+  are logged and recorded in `ReminderLog` but not sent. Real sends use the approved Meta
+  template named in `WHATSAPP_TEMPLATE` (see DEPLOY.md).
 - **Manual test:** the Reminders page has a "Send test reminder" button.
 - **Scheduled:** hit the cron endpoint daily, preferably with the secret in a header
   (keeps it out of access logs):
