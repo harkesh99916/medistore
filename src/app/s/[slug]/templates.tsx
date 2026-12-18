@@ -307,7 +307,7 @@ function Classic(d: TemplateData) {
             <div className="pointer-events-none absolute -inset-4 rounded-3xl bg-emerald-200/30 blur-2xl" />
             <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
               {d.photoSrc ? (
-                <Photo src={d.photoSrc} alt={d.name} className="h-44 w-full object-cover sm:h-52" />
+                <Photo src={d.photoSrc} alt={`Pharmacist ${d.pharmacistName}`} className="h-44 w-full object-cover object-[50%_30%] sm:h-52" />
               ) : (
                 <div className="flex h-44 w-full items-center justify-center bg-gradient-to-br from-emerald-500 to-teal-500 text-white sm:h-52">
                   <Icon name="cross" className="h-20 w-20 opacity-90 sm:h-24 sm:w-24" />
@@ -361,9 +361,8 @@ function Classic(d: TemplateData) {
             <p className="mt-4 max-w-md text-slate-600">
               {d.compliant
                 ? "We operate under valid Uttar Pradesh FSDA drug licences, with a registered pharmacist responsible for every prescription we dispense."
-                : "Our drug licence and pharmacist details are listed below."}
-              The details below are published for anyone to verify — exactly as the
-              FSDA requires.
+                : "Our drug licence and pharmacist details are listed below."}{" "}
+              They are published for anyone to verify — exactly as the FSDA requires.
             </p>
           </div>
           <div className="grid min-w-0 gap-4 sm:grid-cols-2 sm:gap-5">
