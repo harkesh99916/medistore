@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { requireAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { formatDateIST } from "@/lib/compliance";
 import { periodMonthIST } from "@/lib/billing";
@@ -14,6 +15,11 @@ export default async function AdminStoresPage({
 }: {
   searchParams: Promise<{ deleted?: string }>;
 }) {
+  // Auth must be checked in the page itself, not only in admin/layout.tsx:
+  // Next.js can skip re-rendering a shared layout on in-app navigation
+  // requests, so a layout-only check can be bypassed with a crafted request.
+  await requireAdmin();
+
   const sp = await searchParams;
   const notice = sp.deleted ? NOTICES.deleted : null;
   const thisMonth = periodMonthIST();

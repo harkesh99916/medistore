@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { requireAdmin } from "@/lib/auth";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { formatDateIST } from "@/lib/compliance";
@@ -34,6 +35,11 @@ export default async function ManageStorePage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ created?: string; saved?: string; paid?: string; premoved?: string; error?: string }>;
 }) {
+  // Auth must be checked in the page itself, not only in admin/layout.tsx:
+  // Next.js can skip re-rendering a shared layout on in-app navigation
+  // requests, so a layout-only check can be bypassed with a crafted request.
+  await requireAdmin();
+
   const { id } = await params;
   const sp = await searchParams;
   const notice = Object.keys(NOTICES).find((k) => sp[k as keyof typeof sp]);
