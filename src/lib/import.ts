@@ -87,8 +87,36 @@ async function parseXlsx(data: ArrayBuffer): Promise<ParsedTable> {
   return { headers, rows, totalRows: Math.max(0, table.length - 1) };
 }
 
+/**
+ * CSV text in the right encoding. Excel's plain "CSV" and many Indian billing
+ * programs save in Windows "ANSI" (Windows-1252), not UTF-8; decoding those as
+ * UTF-8 turned "®" or "µ" into "�" on the public stock list. Use UTF-8 when the
+ * bytes are valid UTF-8, otherwise Windows-1252.
+ */
+export function decodeCsvText(data: ArrayBuffer): string {
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(data);
+  } catch {
+    return new TextDecoder("windows-1252").decode(data);
+  }
+}
+
+/** Thrown for formats we can't read, with a message the owner can act on. */
+export class UnsupportedFileError extends Error {
+  constructor(public readonly code: "xls") {
+    super(code);
+  }
+}
+
+/** Old binary Excel (.xls, BIFF in an OLE2 container) — exceljs reads only .xlsx. */
+function isLegacyXls(filename: string, data: ArrayBuffer): boolean {
+  const b = new Uint8Array(data, 0, Math.min(8, data.byteLength));
+  const ole = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
+  return filename.toLowerCase().endsWith(".xls") || (b.length === 8 && ole.every((v, i) => b[i] === v));
+}
+
 function parseCsv(data: ArrayBuffer): ParsedTable {
-  const text = new TextDecoder().decode(data);
+  const text = decodeCsvText(data);
   const { data: rowsRaw } = Papa.parse<string[]>(text, { skipEmptyLines: true });
   const table = rowsRaw.filter((r) => Array.isArray(r) && r.some((c) => String(c).trim().length > 0));
   const headers = (table[0] ?? []).map((h) => String(h).trim());
@@ -97,6 +125,7 @@ function parseCsv(data: ArrayBuffer): ParsedTable {
 }
 
 export async function parseTable(filename: string, data: ArrayBuffer): Promise<ParsedTable> {
+  if (isLegacyXls(filename, data)) throw new UnsupportedFileError("xls");
   const lower = filename.toLowerCase();
   if (lower.endsWith(".xlsx")) return parseXlsx(data);
   return parseCsv(data);

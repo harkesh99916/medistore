@@ -1,5 +1,10 @@
 import type { StockRow, StockTheme } from "./StockTable";
 
+/** Medicines rendered per page of the public stock register (shared by the
+ * interactive table and the static previews; lives here, not in the "use client"
+ * file, so server code gets the real number). */
+export const STOCK_PAGE_SIZE = 100;
+
 const DEFAULT_CARD = "rounded-xl border border-slate-200 bg-white p-4";
 const money = (n: number | null) => (n != null ? `₹${n.toFixed(2)}` : "—");
 

@@ -83,7 +83,7 @@ async function seedAdmin() {
   const password = await bcrypt.hash(rawPassword, 10);
   await prisma.user.upsert({
     where: { email },
-    update: { password, isAdmin: true, storeId: null },
+    update: { password, isAdmin: true, storeId: null, passwordChangedAt: new Date() },
     create: { email, password, isAdmin: true },
   });
   console.log(`Admin account ready: ${email}`);

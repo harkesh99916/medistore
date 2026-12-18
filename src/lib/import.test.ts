@@ -7,6 +7,7 @@ import {
   rowToItem,
   mapRows,
   MAX_IMPORT_ROWS,
+  UnsupportedFileError,
   type Mapping,
 } from "./import";
 
@@ -256,5 +257,23 @@ describe("parseTable row cap", () => {
     const t = await parseTable("x.csv", new TextEncoder().encode(csv).buffer as ArrayBuffer);
     assert.equal(t.rows.length, MAX_IMPORT_ROWS);
     assert.equal(t.totalRows, MAX_IMPORT_ROWS + 7);
+  });
+});
+
+describe("file encodings and formats", () => {
+  const ab = (b: Buffer) => b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer;
+  test("Windows-1252 (ANSI) CSV keeps ® and µ", async () => {
+    const t = await parseTable("s.csv", ab(Buffer.from("Item Name,Qty\r\nCorex Syrup 100ml \xAE,5\r\nVitamin B\xB5 Tabs,3\r\n", "latin1")));
+    assert.deepEqual(t.rows.map((r) => r[0]), ["Corex Syrup 100ml ®", "Vitamin Bµ Tabs"]);
+  });
+  test("UTF-8 CSV (with BOM) is unchanged", async () => {
+    const t = await parseTable("s.csv", ab(Buffer.from("\uFEFFItem Name,Qty\nदवा ®,1\n", "utf8")));
+    assert.equal(t.headers[0], "Item Name");
+    assert.equal(t.rows[0][0], "दवा ®");
+  });
+  test("old .xls is refused with a clear code, by name or by content", async () => {
+    const ole = ab(Buffer.concat([Buffer.from("d0cf11e0a1b11ae1", "hex"), Buffer.alloc(64)]));
+    await assert.rejects(parseTable("stock.xls", ole), (e: Error) => e instanceof UnsupportedFileError && e.message === "xls");
+    await assert.rejects(parseTable("renamed.csv", ole), UnsupportedFileError);
   });
 });

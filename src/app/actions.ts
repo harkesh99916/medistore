@@ -20,6 +20,7 @@ import {
   mapRows,
   MAX_IMPORT_ROWS,
   MAX_IMPORT_BYTES,
+  UnsupportedFileError,
   type Mapping,
 } from "@/lib/import";
 
@@ -173,8 +174,11 @@ export async function changePasswordAction(formData: FormData) {
 
   await prisma.user.update({
     where: { id: session!.userId },
-    data: { password: await bcrypt.hash(next, 10) },
+    data: { password: await bcrypt.hash(next, 10), passwordChangedAt: new Date() },
   });
+  // Every older session (other devices) is now rejected; give this browser a
+  // fresh one so the person who just changed it stays signed in.
+  await createSession(session!);
 
   redirect(`${back}?ok=1`);
 }
@@ -411,7 +415,14 @@ export async function importStockFileAction(formData: FormData) {
   }
 
   const name = file!.name || "upload.csv";
-  const { headers: cols, rows, totalRows } = await parseTable(name, await file!.arrayBuffer());
+  let parsed: Awaited<ReturnType<typeof parseTable>>;
+  try {
+    parsed = await parseTable(name, await file!.arrayBuffer());
+  } catch (e) {
+    if (e instanceof UnsupportedFileError) redirect(`/dashboard/stock?error=${e.code}`);
+    throw e;
+  }
+  const { headers: cols, rows, totalRows } = parsed;
 
   if (cols.length === 0 || rows.length === 0) {
     redirect("/dashboard/stock?error=empty");
@@ -867,7 +878,8 @@ export async function adminResetOwnerPasswordAction(
 
   await prisma.user.update({
     where: { id: owner.id },
-    data: { password: await bcrypt.hash(password, 10) },
+    // Logs the owner out on every device (sessions issued before now are rejected).
+    data: { password: await bcrypt.hash(password, 10), passwordChangedAt: new Date() },
   });
   return { password, email: owner.email };
 }

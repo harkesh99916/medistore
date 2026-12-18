@@ -17,6 +17,7 @@ const ERRORS: Record<string, string> = {
   nofile: "Please choose a file.",
   empty: "No valid rows found. Check the file matches the template.",
   toobig: "File is too large. Please upload a file under 5 MB.",
+  xls: "This is an old Excel .xls file, which we can't read. Open it in Excel and use File → Save As → Excel Workbook (.xlsx) or CSV, then upload that.",
 };
 
 function errorMessage(error: string | undefined, rows: string | undefined): string | null {
@@ -186,7 +187,7 @@ export default async function StockPage({
             <input
               type="file"
               name="file"
-              accept=".csv,.xlsx,text/csv"
+              accept=".csv,.xlsx,.xls,text/csv"
               required
               className="text-sm"
             />

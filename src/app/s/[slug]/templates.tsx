@@ -1,5 +1,5 @@
 import { StockTable, type StockRow, type StockTheme } from "./StockTable";
-import { StockTableView } from "./StockTableView";
+import { StockTableView, STOCK_PAGE_SIZE } from "./StockTableView";
 import { Carousel, type CarouselSlide } from "./Carousel";
 import { ProductCatalog } from "./ProductCatalog";
 import { ProductCatalogView } from "./ProductCatalogView";
@@ -119,7 +119,7 @@ const freshBadge = (fresh: boolean) =>
 /** Stock register: interactive (with search) on the real page, static in previews. */
 function StockList({ d, theme }: { d: TemplateData; theme: StockTheme }) {
   return d.preview ? (
-    <StockTableView items={d.stockItems} isHospital={d.isHospital} theme={theme} />
+    <StockTableView items={d.stockItems.slice(0, STOCK_PAGE_SIZE)} isHospital={d.isHospital} theme={theme} allItemsCount={d.stockItems.length} />
   ) : (
     <StockTable items={d.stockItems} isHospital={d.isHospital} theme={theme} />
   );

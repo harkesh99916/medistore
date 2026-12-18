@@ -17,6 +17,9 @@ model User {
   storeId   String?  @unique
   store     Store?   @relation(fields: [storeId], references: [id])
   createdAt DateTime @default(now())
+  // Set whenever the password changes (by the user or an admin reset). Sessions
+  // issued before this moment are rejected, so a reset logs out every device.
+  passwordChangedAt DateTime?
 }
 
 model Store {
