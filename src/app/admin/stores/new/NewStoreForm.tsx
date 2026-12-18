@@ -4,12 +4,14 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 import { adminCreateStoreAction, type NewStoreState } from "@/app/actions";
 import { whatsappDigits } from "@/lib/whatsapp";
-
+import { slugify, normalizeCustomSlug } from "@/lib/slug";
 
 const ERRORS: Record<string, string> = {
   missing: "Please fill in all fields.",
   weak: "Password must be at least 6 characters.",
   exists: "That email is already registered.",
+  badslug: "Web address must have at least 3 letters or numbers.",
+  slugtaken: "That web address is already used by another store — pick another.",
 };
 
 export function NewStoreForm() {
@@ -21,6 +23,8 @@ export function NewStoreForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [ownerWhatsapp, setOwnerWhatsapp] = useState("");
+  const [storeName, setStoreName] = useState("");
+  const [webAddress, setWebAddress] = useState("");
 
   // Once created, offer a WhatsApp welcome with the login details just entered.
   if (state?.ok && state.slug) {
@@ -98,7 +102,25 @@ export function NewStoreForm() {
       {err && <p className="mt-4 rounded-lg bg-red-50 px-4 py-2 text-sm text-red-700">{err}</p>}
 
       <form action={action} className="mt-6 space-y-4">
-        <Field label="Store name" name="storeName" type="text" required />
+        <Field
+          label="Store name"
+          name="storeName"
+          type="text"
+          required
+          hint="English or Hindi."
+          value={storeName}
+          onChange={setStoreName}
+        />
+        <Field
+          label="Web address (optional)"
+          name="webAddress"
+          type="text"
+          hint={`Page will be /s/${
+            (webAddress.trim() ? normalizeCustomSlug(webAddress) : storeName.trim() ? slugify(storeName) : null) ?? "…"
+          } — leave blank to make it from the store name.`}
+          value={webAddress}
+          onChange={setWebAddress}
+        />
         <Field
           label="Owner email (their login)"
           name="email"

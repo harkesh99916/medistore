@@ -23,16 +23,7 @@ import {
   UnsupportedFileError,
   type Mapping,
 } from "@/lib/import";
-
-function slugify(s: string): string {
-  return (
-    s
-      .toLowerCase()
-      .trim()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "") || "store"
-  );
-}
+import { slugify, normalizeCustomSlug } from "@/lib/slug";
 
 /** Result of adminCreateStoreAction, for the client create form (useActionState). */
 export type NewStoreState = {
@@ -60,15 +51,28 @@ export async function adminCreateStoreAction(
   const monthlyFee = parseNum(formData.get("monthlyFee")) ?? 500;
   const ownerWhatsapp = String(formData.get("ownerWhatsapp") || "").trim() || null;
 
+  const webAddress = String(formData.get("webAddress") || "").trim();
+
   if (!email || !password || !storeName) return { error: "missing" };
   if (password.length < 6) return { error: "weak" };
 
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) return { error: "exists" };
 
-  let slug = slugify(storeName);
-  if (await prisma.store.findUnique({ where: { slug } })) {
-    slug = `${slug}-${Math.random().toString(36).slice(2, 6)}`;
+  // Web address: the admin's own choice (must be free), else one made from the
+  // name (Hindi is transliterated), with a short suffix if that's taken.
+  let slug: string;
+  if (webAddress) {
+    const custom = normalizeCustomSlug(webAddress);
+    if (!custom) return { error: "badslug" };
+    if (await prisma.store.findUnique({ where: { slug: custom } })) return { error: "slugtaken" };
+    slug = custom;
+  } else {
+    const base = slugify(storeName);
+    slug = base;
+    for (let i = 0; i < 5 && (await prisma.store.findUnique({ where: { slug } })); i++) {
+      slug = `${base}-${Math.random().toString(36).slice(2, 6)}`;
+    }
   }
 
   const passwordHash = await bcrypt.hash(password, 10);
@@ -96,7 +100,9 @@ export async function adminCreateStoreAction(
     });
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
-      return { error: "exists" };
+      // Lost a race on a unique field: say which one.
+      const target = JSON.stringify(e.meta?.target ?? "");
+      return { error: target.includes("slug") ? "slugtaken" : "exists" };
     }
     throw e;
   }

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { publicBaseUrl } from "@/lib/baseUrl";
 import { prisma } from "@/lib/db";
@@ -7,6 +8,28 @@ import { complianceGaps } from "@/lib/compliance";
 import PrintButton from "./PrintButton";
 
 export const dynamic = "force-dynamic";
+
+/** Tab title (and the default file name when the standee is saved as a PDF). */
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const store = await prisma.store.findUnique({
+    where: { slug },
+    select: { id: true, name: true, published: true },
+  });
+  const robots = { index: false, follow: false };
+  if (!store) return { title: "Store not found", robots };
+  if (!store.published) {
+    const session = await getSession();
+    if (!session || !(session.isAdmin || session.storeId === store.id)) {
+      return { title: "Store not found", robots };
+    }
+  }
+  return { title: `${store.name} — Counter standee`, robots };
+}
 
 export default async function StandeePage({
   params,

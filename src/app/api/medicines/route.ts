@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { rateLimit } from "@/lib/ratelimit";
+import { escapeLike } from "@/lib/likeEscape";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -32,10 +33,11 @@ export async function GET(req: NextRequest) {
     return Response.json({ error: "slow down", medicines: [] }, { status: 429 });
   }
 
+  const like = escapeLike(q); // "%" / "_" must match literally, not as wildcards
   const [byName, byBrand, byGeneric] = await Promise.all([
-    prisma.medicine.findMany({ where: { name: { startsWith: q } }, orderBy: { name: "asc" }, take: TAKE, select }),
-    prisma.medicine.findMany({ where: { brand: { startsWith: q } }, orderBy: { name: "asc" }, take: TAKE, select }),
-    prisma.medicine.findMany({ where: { generic: { startsWith: q } }, orderBy: { name: "asc" }, take: TAKE, select }),
+    prisma.medicine.findMany({ where: { name: { startsWith: like } }, orderBy: { name: "asc" }, take: TAKE, select }),
+    prisma.medicine.findMany({ where: { brand: { startsWith: like } }, orderBy: { name: "asc" }, take: TAKE, select }),
+    prisma.medicine.findMany({ where: { generic: { startsWith: like } }, orderBy: { name: "asc" }, take: TAKE, select }),
   ]);
 
   const seen = new Set<string>();
@@ -43,7 +45,7 @@ export async function GET(req: NextRequest) {
 
   if (medicines.length < 5 && q.length >= 4) {
     const more = await prisma.medicine.findMany({
-      where: { name: { contains: q }, id: { notIn: [...seen] } },
+      where: { name: { contains: like }, id: { notIn: [...seen] } },
       orderBy: { name: "asc" },
       take: TAKE - medicines.length,
       select,
