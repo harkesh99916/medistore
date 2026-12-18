@@ -3,7 +3,7 @@ import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { updateReminderSettingsAction, sendTestReminderAction } from "@/app/actions";
 import { whatsappConfigured } from "@/lib/whatsapp";
-import { stockIsFresh, daysSince } from "@/lib/compliance";
+import { stockIsFresh, daysSince, formatDateTimeIST } from "@/lib/compliance";
 
 export const dynamic = "force-dynamic";
 
@@ -130,7 +130,7 @@ export default async function RemindersPage({
               {store.reminderLogs.map((log) => (
                 <tr key={log.id} className="border-b border-slate-100">
                   <td className="py-2 pr-4 text-slate-600">
-                    {log.createdAt.toLocaleString("en-IN")}
+                    {formatDateTimeIST(log.createdAt)}
                   </td>
                   <td className="py-2 pr-4">{log.to}</td>
                   <td className="py-2 pr-4">

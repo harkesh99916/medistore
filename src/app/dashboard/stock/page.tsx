@@ -8,6 +8,7 @@ import {
   confirmStockAction,
 } from "@/app/actions";
 import { relativeDays, stockIsFresh, STOCK_FRESH_WINDOW_DAYS } from "@/lib/compliance";
+import { MAX_IMPORT_ROWS } from "@/lib/import";
 import QuickAdd from "./QuickAdd";
 
 export const dynamic = "force-dynamic";
@@ -18,14 +19,24 @@ const ERRORS: Record<string, string> = {
   toobig: "File is too large. Please upload a file under 5 MB.",
 };
 
+function errorMessage(error: string | undefined, rows: string | undefined): string | null {
+  if (!error) return null;
+  if (error === "toomany") {
+    const n = Number(rows);
+    return `This file has ${Number.isFinite(n) && n > 0 ? n.toLocaleString("en-IN") : "too many"} rows — the limit is ${MAX_IMPORT_ROWS.toLocaleString("en-IN")} per import. Nothing was imported. Split it into smaller files and import them one by one using "Merge".`;
+  }
+  return ERRORS[error] ?? null;
+}
+
 export default async function StockPage({
   searchParams,
 }: {
-  searchParams: Promise<{ uploaded?: string; error?: string; confirmed?: string }>;
+  searchParams: Promise<{ uploaded?: string; error?: string; confirmed?: string; rows?: string }>;
 }) {
   const session = await getSession();
   if (!session) redirect("/login");
-  const { uploaded, error, confirmed } = await searchParams;
+  const { uploaded, error, confirmed, rows } = await searchParams;
+  const errorText = errorMessage(error, rows);
 
   const store = await prisma.store.findUnique({
     where: { id: session.storeId },
@@ -60,8 +71,8 @@ export default async function StockPage({
           Stock confirmed as current — your public page shows today&apos;s date.
         </p>
       )}
-      {error && ERRORS[error] && (
-        <p className="rounded-lg bg-red-50 px-4 py-2 text-sm text-red-700">{ERRORS[error]}</p>
+      {errorText && (
+        <p className="rounded-lg bg-red-50 px-4 py-2 text-sm text-red-700">{errorText}</p>
       )}
 
       {/* Primary flow: search-and-tap quick add */}

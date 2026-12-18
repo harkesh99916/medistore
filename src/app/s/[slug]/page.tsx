@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { relativeDays, formatDateIST, stockIsFresh } from "@/lib/compliance";
 import { pharmacistPhotoSrc, shopImageSrc } from "@/lib/photo";
-import { digitsOnly } from "@/lib/whatsapp";
+import { whatsappDigits } from "@/lib/whatsapp";
 import { OwnerBar } from "@/components/OwnerBar";
 import type { CatalogProduct } from "./ProductCard";
 import {
@@ -97,7 +97,7 @@ export default async function StorePublicPage({
     imageUrl: p.imageUrl,
     imageVersion: p.updatedAt.getTime(),
   }));
-  const orderDigits = digitsOnly(store.whatsappNumber || store.phone || "") || null;
+  const orderDigits = whatsappDigits(store.whatsappNumber || store.phone) || null;
   const shopSrc = shopImageSrc(store.id, store, store.updatedAt.getTime());
   const isPreview = preview === "1";
 

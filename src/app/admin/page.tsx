@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { prisma } from "@/lib/db";
+import { formatDateIST } from "@/lib/compliance";
 import { periodMonthIST } from "@/lib/billing";
 
 export const dynamic = "force-dynamic";
@@ -95,7 +96,7 @@ export default async function AdminStoresPage({
                       </span>
                     </td>
                     <td className="px-4 py-3 text-slate-500">
-                      {s.createdAt.toLocaleDateString("en-IN")}
+                      {formatDateIST(s.createdAt)}
                     </td>
                     <td className="px-4 py-3 text-right">
                       <Link

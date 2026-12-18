@@ -45,7 +45,9 @@ const WEAK_ALIASES: Record<string, string[]> = {
   unit: ["unit"],
 };
 
-export type ParsedTable = { headers: string[]; rows: string[][] };
+/** `rows` is capped at MAX_IMPORT_ROWS; `totalRows` is the real count in the file,
+ * so callers can refuse an oversize file instead of silently dropping rows. */
+export type ParsedTable = { headers: string[]; rows: string[][]; totalRows: number };
 export type Mapping = Record<string, number>; // field -> column index (-1 = unmapped)
 
 function cellToString(value: unknown): string {
@@ -70,7 +72,7 @@ async function parseXlsx(data: ArrayBuffer): Promise<ParsedTable> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   await wb.xlsx.load(Buffer.from(new Uint8Array(data)) as any);
   const ws = wb.worksheets[0];
-  if (!ws) return { headers: [], rows: [] };
+  if (!ws) return { headers: [], rows: [], totalRows: 0 };
 
   const colCount = ws.columnCount;
   const table: string[][] = [];
@@ -82,7 +84,7 @@ async function parseXlsx(data: ArrayBuffer): Promise<ParsedTable> {
 
   const headers = table[0] ?? [];
   const rows = table.slice(1, 1 + MAX_IMPORT_ROWS);
-  return { headers, rows };
+  return { headers, rows, totalRows: Math.max(0, table.length - 1) };
 }
 
 function parseCsv(data: ArrayBuffer): ParsedTable {
@@ -91,7 +93,7 @@ function parseCsv(data: ArrayBuffer): ParsedTable {
   const table = rowsRaw.filter((r) => Array.isArray(r) && r.some((c) => String(c).trim().length > 0));
   const headers = (table[0] ?? []).map((h) => String(h).trim());
   const rows = table.slice(1, 1 + MAX_IMPORT_ROWS).map((r) => r.map((c) => String(c).trim()));
-  return { headers, rows };
+  return { headers, rows, totalRows: Math.max(0, table.length - 1) };
 }
 
 export async function parseTable(filename: string, data: ArrayBuffer): Promise<ParsedTable> {
@@ -152,7 +154,11 @@ function toInt(v: string): number | null {
   // Parse as a number first (keeping the decimal point) then round, so a value
   // like "12.5" becomes 13 — not 125 from stripping the dot.
   const n = parseFloat(v.replace(/[^0-9.]/g, ""));
-  return Number.isNaN(n) ? null : Math.round(n);
+  if (Number.isNaN(n)) return null;
+  // Tally/Marg show oversold stock as "-5" or "(5)". Stripping the sign would
+  // publish 5 units the store doesn't have — treat it as out of stock instead.
+  const negative = /^\s*(-|\(|−)/.test(v) || /-\s*$/.test(v);
+  return negative ? 0 : Math.round(n);
 }
 
 export type ImportedItem = {

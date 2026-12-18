@@ -233,3 +233,28 @@ describe("autoMap — real vendor export headers", () => {
     assert.equal(map.mrp, 3);
   });
 });
+
+describe("negative / oversold quantities", () => {
+  const qty = (v: string) => rowToItem(["Crocin", v], { name: 0, quantity: 1 })!.quantity;
+  test("-5, (5), 5- and unicode minus import as 0, not 5", () => {
+    assert.equal(qty("-5"), 0);
+    assert.equal(qty("(12)"), 0);
+    assert.equal(qty("5-"), 0);
+    assert.equal(qty("−3"), 0);
+  });
+  test("positive values are unchanged", () => {
+    assert.equal(qty("12"), 12);
+    assert.equal(qty("12.5"), 13);
+    assert.equal(qty("1,200"), 1200);
+    assert.equal(qty(""), null);
+  });
+});
+
+describe("parseTable row cap", () => {
+  test("reports the real row count beyond MAX_IMPORT_ROWS", async () => {
+    const csv = "name,qty\n" + Array.from({ length: MAX_IMPORT_ROWS + 7 }, (_, i) => `Med ${i},1`).join("\n");
+    const t = await parseTable("x.csv", new TextEncoder().encode(csv).buffer as ArrayBuffer);
+    assert.equal(t.rows.length, MAX_IMPORT_ROWS);
+    assert.equal(t.totalRows, MAX_IMPORT_ROWS + 7);
+  });
+});

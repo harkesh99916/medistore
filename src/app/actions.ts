@@ -404,10 +404,15 @@ export async function importStockFileAction(formData: FormData) {
   }
 
   const name = file!.name || "upload.csv";
-  const { headers: cols, rows } = await parseTable(name, await file!.arrayBuffer());
+  const { headers: cols, rows, totalRows } = await parseTable(name, await file!.arrayBuffer());
 
   if (cols.length === 0 || rows.length === 0) {
     redirect("/dashboard/stock?error=empty");
+  }
+  // Refuse rather than silently import only the first MAX_IMPORT_ROWS — in
+  // "replace" mode that would delete every medicine past the cut-off.
+  if (totalRows > MAX_IMPORT_ROWS) {
+    redirect(`/dashboard/stock?error=toomany&rows=${totalRows}`);
   }
 
   const source = detectSource(cols);
@@ -418,7 +423,7 @@ export async function importStockFileAction(formData: FormData) {
       storeId: session!.storeId,
       source,
       headers: JSON.stringify(cols),
-      rows: JSON.stringify(rows.slice(0, MAX_IMPORT_ROWS)),
+      rows: JSON.stringify(rows),
       mapping: JSON.stringify(mapping),
     },
   });

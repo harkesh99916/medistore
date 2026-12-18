@@ -32,6 +32,15 @@ export function formatDateIST(date: Date): string {
   return date.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" });
 }
 
+/** Date and time in India Standard Time (the server clock is UTC). */
+export function formatDateTimeIST(date: Date): string {
+  return date.toLocaleString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+}
+
 /** Fresh = updated within the last 7 full days (exact time, not whole days —
  * comparing floored days let stock up to 7 days 23 hours old count as fresh). */
 export function stockIsFresh(stockUpdatedAt: Date | null, now: number = Date.now()): boolean {

@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
+import { formatDateIST } from "@/lib/compliance";
+import { ConfirmSubmit } from "@/components/ConfirmSubmit";
 import { periodMonthIST } from "@/lib/billing";
 import {
   adminUpdateStoreAction,
@@ -232,7 +234,7 @@ export default async function ManageStorePage({
                   <span className="text-slate-600">{inr(p.amount)}</span>
                   {p.method && <span className="text-slate-400">· {p.method}</span>}
                   {p.paidAt && (
-                    <span className="text-slate-400">· {p.paidAt.toLocaleDateString("en-IN")}</span>
+                    <span className="text-slate-400">· {formatDateIST(p.paidAt)}</span>
                   )}
                 </div>
                 <div className="flex items-center gap-3">
@@ -246,7 +248,12 @@ export default async function ManageStorePage({
                   <form action={removePaymentAction}>
                     <input type="hidden" name="paymentId" value={p.id} />
                     <input type="hidden" name="storeId" value={store!.id} />
-                    <button className="font-medium text-red-600 hover:underline">Remove</button>
+                    <ConfirmSubmit
+                      message={`Remove the ${p.periodMonth} payment of ${inr(p.amount)}? This cannot be undone.`}
+                      className="font-medium text-red-600 hover:underline"
+                    >
+                      Remove
+                    </ConfirmSubmit>
                   </form>
                 </div>
               </li>

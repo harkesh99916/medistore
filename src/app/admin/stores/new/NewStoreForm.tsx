@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { adminCreateStoreAction, type NewStoreState } from "@/app/actions";
+import { whatsappDigits } from "@/lib/whatsapp";
 
-const digitsOnly = (s: string) => s.replace(/[^0-9]/g, "");
 
 const ERRORS: Record<string, string> = {
   missing: "Please fill in all fields.",
@@ -36,7 +36,7 @@ export function NewStoreForm() {
       `🌐 Your public page: ${pageUrl}\n\n` +
       `Please log in and change your password, then add your licence, pharmacist and stock details. ` +
       `Reach out if you need any help!`;
-    const waDigits = digitsOnly(ownerWhatsapp);
+    const waDigits = whatsappDigits(ownerWhatsapp);
     const waHref = `https://wa.me/${waDigits}?text=${encodeURIComponent(message)}`;
 
     return (

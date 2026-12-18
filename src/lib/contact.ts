@@ -1,4 +1,4 @@
-import { digitsOnly } from "@/lib/whatsapp";
+import { whatsappDigits } from "@/lib/whatsapp";
 
 /**
  * Public contact channels for the marketing page, read from server-side env
@@ -19,7 +19,7 @@ export function contactChannels(): ContactChannels {
   const phone = process.env.CONTACT_PHONE?.trim() || "";
   const email = process.env.CONTACT_EMAIL?.trim() || "";
 
-  const waDigits = digitsOnly(wa);
+  const waDigits = whatsappDigits(wa);
 
   return {
     whatsapp: waDigits ? `https://wa.me/${waDigits}` : null,
