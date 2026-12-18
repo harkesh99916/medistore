@@ -5,6 +5,7 @@ import { ProductCatalog } from "./ProductCatalog";
 import { ProductCatalogView } from "./ProductCatalogView";
 import type { CatalogProduct, CatalogTheme } from "./ProductCard";
 import { Icon, type IconName } from "./icons";
+import { publicBaseUrl } from "@/lib/baseUrl";
 
 export type { StockRow } from "./StockTable";
 
@@ -214,7 +215,8 @@ function StoreFooter({ d, t }: { d: TemplateData; t: FootTheme }) {
           </p>
           <p className="mt-3">
             Website by{" "}
-            <a href="/" className={`font-semibold ${t.link}`}>
+            {/* Absolute: on a store subdomain "/" is the store itself, not MediStore. */}
+            <a href={publicBaseUrl()} className={`font-semibold ${t.link}`}>
               MediStore Compliance
             </a>
           </p>

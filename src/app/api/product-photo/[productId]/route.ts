@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { isAllowedPhotoMime } from "@/lib/photo";
+import { canViewStoreImages, imageCacheControl } from "@/lib/photoAccess";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,12 +13,16 @@ export async function GET(
 
   const product = await prisma.product.findUnique({
     where: { id: productId },
-    select: { imageData: true, imageMime: true, store: { select: { published: true } } },
+    select: { imageData: true, imageMime: true, storeId: true, store: { select: { published: true } } },
   });
 
-  // Only serve images for published stores — a draft store's product image must
-  // not be reachable by guessing its id (matches the public page's published gate).
-  if (!product?.store?.published || !product.imageData || !product.imageMime) {
+  // Published: public. Draft: only its signed-in owner or the admin (see photoAccess).
+  if (
+    !product?.store ||
+    !product.imageData ||
+    !product.imageMime ||
+    !(await canViewStoreImages(product.storeId, product.store.published))
+  ) {
     return new Response("Not found", { status: 404 });
   }
 
@@ -35,7 +40,7 @@ export async function GET(
       "X-Content-Type-Options": "nosniff",
       // The public page cache-busts with ?v=<updatedAt>, so the bare URL must not
       // serve a stale/removed image — always revalidate.
-      "Cache-Control": "no-cache",
+      "Cache-Control": imageCacheControl(product.store.published),
     },
   });
 }

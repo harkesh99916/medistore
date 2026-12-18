@@ -91,7 +91,6 @@ export default async function ManageStorePage({
         <h2 className="font-semibold text-slate-800">Settings</h2>
         <form
           action={adminUpdateStoreAction}
-          encType="multipart/form-data"
           className="mt-4 space-y-6"
         >
           <input type="hidden" name="storeId" value={store!.id} />

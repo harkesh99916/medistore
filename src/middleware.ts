@@ -22,6 +22,9 @@ const APEX = (process.env.NEXT_PUBLIC_APEX_HOST ?? "medicare.voraus.in").toLower
 // Subdomain labels that must never be treated as a store slug.
 const RESERVED = new Set(["www", "admin", "api", "app", "mail", "cpanel", "webmail"]);
 
+// Subdomain path → suffix under /s/<label>. Keep in sync with config.matcher.
+const STORE_PATHS: Record<string, string> = { "/": "", "/standee": "/standee" };
+
 export function middleware(req: NextRequest) {
   const host = (req.headers.get("host") ?? "").split(":")[0].toLowerCase();
 
@@ -35,26 +38,19 @@ export function middleware(req: NextRequest) {
     return NextResponse.next();
   }
 
-  const url = req.nextUrl;
+  // A store subdomain shows exactly two pages: the store site at "/" and its
+  // counter standee at "/standee". Everything else (/_next assets, /api images,
+  // /s/... links, /login, /admin, robots.txt, ...) passes through unchanged —
+  // rewriting those to /s/<label>/... would turn them into 404s.
+  const target = STORE_PATHS[req.nextUrl.pathname];
+  if (target === undefined) return NextResponse.next();
 
-  // Leave framework assets, API routes, and already-store paths untouched so
-  // images (/api/shop-photo/...) and sub-pages resolve normally on the subdomain.
-  if (
-    url.pathname.startsWith("/_next") ||
-    url.pathname.startsWith("/api") ||
-    url.pathname.startsWith("/s/") ||
-    url.pathname === "/favicon.ico"
-  ) {
-    return NextResponse.next();
-  }
-
-  const rewritten = url.clone();
-  const rest = url.pathname === "/" ? "" : url.pathname;
-  rewritten.pathname = `/s/${label}${rest}`;
+  const rewritten = req.nextUrl.clone();
+  rewritten.pathname = `/s/${label}${target}`;
   return NextResponse.rewrite(rewritten);
 }
 
 export const config = {
-  // Run on everything except static files; the body re-checks host and path.
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  // Only the two paths a store subdomain rewrites; the body re-checks the host.
+  matcher: ["/", "/standee"],
 };

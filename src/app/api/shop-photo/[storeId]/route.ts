@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { isAllowedPhotoMime } from "@/lib/photo";
+import { canViewStoreImages, imageCacheControl } from "@/lib/photoAccess";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,9 +16,8 @@ export async function GET(
     select: { shopImageData: true, shopImageMime: true, published: true },
   });
 
-  // Only serve images for published stores — a draft store's shop photo must not
-  // be reachable by guessing its storeId (matches the public page's published gate).
-  if (!store?.published || !store.shopImageData || !store.shopImageMime) {
+  // Published: public. Draft: only its signed-in owner or the admin (see photoAccess).
+  if (!store || !store.shopImageData || !store.shopImageMime || !(await canViewStoreImages(storeId, store.published))) {
     return new Response("Not found", { status: 404 });
   }
 
@@ -31,7 +31,7 @@ export async function GET(
       "Content-Type": contentType,
       "Content-Security-Policy": "default-src 'none'; sandbox",
       "X-Content-Type-Options": "nosniff",
-      "Cache-Control": "no-cache",
+      "Cache-Control": imageCacheControl(store.published),
     },
   });
 }

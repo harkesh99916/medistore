@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { isAllowedPhotoMime } from "@/lib/photo";
+import { canViewStoreImages, imageCacheControl } from "@/lib/photoAccess";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,9 +16,13 @@ export async function GET(
     select: { photoData: true, photoMime: true, store: { select: { published: true } } },
   });
 
-  // Only serve photos for published stores — a draft store's photo must not be
-  // reachable by guessing its storeId (matches the public page's published gate).
-  if (!pharmacist?.store?.published || !pharmacist.photoData || !pharmacist.photoMime) {
+  // Published: public. Draft: only its signed-in owner or the admin (see photoAccess).
+  if (
+    !pharmacist?.store ||
+    !pharmacist.photoData ||
+    !pharmacist.photoMime ||
+    !(await canViewStoreImages(storeId, pharmacist.store.published))
+  ) {
     return new Response("Not found", { status: 404 });
   }
 
@@ -35,7 +40,7 @@ export async function GET(
       "X-Content-Type-Options": "nosniff",
       // The public page cache-busts with ?v=<updatedAt>, so the bare URL must not
       // serve a stale/removed photo — always revalidate.
-      "Cache-Control": "no-cache",
+      "Cache-Control": imageCacheControl(pharmacist.store.published),
     },
   });
 }

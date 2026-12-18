@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
@@ -14,6 +15,36 @@ import {
 } from "./templates";
 
 export const dynamic = "force-dynamic";
+
+/**
+ * Each store page is the store's own website, so its browser tab, search result
+ * and WhatsApp/link preview must name the store — not MediStore. Drafts and
+ * unknown slugs stay out of search engines.
+ */
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const store = await prisma.store.findUnique({
+    where: { slug },
+    select: { name: true, address: true, published: true, isHospital: true },
+  });
+  if (!store || !store.published) {
+    return { title: "Store not found", robots: { index: false, follow: false } };
+  }
+  const kind = store.isHospital ? "Hospital pharmacy" : "Medical store";
+  const place = store.address.replace(/\s+/g, " ").trim();
+  const description =
+    `${kind}${place ? ` at ${place}` : ""}. Drug licence, registered pharmacist and ` +
+    `current medicine stock, published for UP FSDA transparency.`;
+  return {
+    title: store.name,
+    description: description.length > 300 ? `${description.slice(0, 297)}...` : description,
+    openGraph: { title: store.name, description, type: "website" },
+  };
+}
 
 export default async function StorePublicPage({
   params,
