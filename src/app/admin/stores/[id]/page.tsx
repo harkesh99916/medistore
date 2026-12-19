@@ -28,6 +28,8 @@ const ERRORS: Record<string, string> = {
   delconfirm: "The name you typed didn't match. Store not deleted.",
   phototype: "That image type isn't allowed. Use a JPG, PNG, WebP or GIF.",
   photosize: "That image is too large. Use a file under 2 MB.",
+  photourl: "That image link won't display. Paste a full link starting with https:// that opens the picture itself.",
+  photoshare: "Google Drive / Photos, OneDrive and Dropbox share links open a web page, not a picture. Please upload the photo instead.",
   incomplete: "Nothing saved — this store is missing required details (listed under Settings). Tick “Publish anyway” to publish it regardless.",
 };
 

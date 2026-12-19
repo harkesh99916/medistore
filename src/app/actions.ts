@@ -8,7 +8,7 @@ import { headers } from "next/headers";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { createSession, destroySession, getSession, requireAdmin } from "@/lib/auth";
-import { MAX_PHOTO_BYTES, isAllowedPhotoMime } from "@/lib/photo";
+import { MAX_PHOTO_BYTES, isAllowedPhotoMime, checkExternalImageUrl } from "@/lib/photo";
 import { sendReminderForStore } from "@/lib/reminders";
 import { rateLimit, clientIpFrom } from "@/lib/ratelimit";
 import { periodMonthIST } from "@/lib/billing";
@@ -192,6 +192,17 @@ export async function changePasswordAction(formData: FormData) {
   redirect(`${back}?ok=1`);
 }
 
+/**
+ * Read a pasted external image link: empty → null, a usable https:// image
+ * link → that link; anything else sends the user back with an error instead
+ * of saving a link that can never display.
+ */
+function imageLinkField(formData: FormData, field: string, back: string): string | null {
+  const r = checkExternalImageUrl(String(formData.get(field) || ""));
+  if (!r.ok) redirect(`${back}?error=${r.reason === "sharepage" ? "photoshare" : "photourl"}`);
+  return r.url;
+}
+
 export async function updateStoreAction(formData: FormData) {
   const session = await getSession();
   if (!session) redirect("/login");
@@ -203,7 +214,7 @@ export async function updateStoreAction(formData: FormData) {
 
   // --- pharmacist photo handling -----------------------------------------
   const removePhoto = formData.get("removePhoto") === "on";
-  const photoUrlInput = String(formData.get("pharmacistPhotoUrl") || "").trim() || null;
+  const photoUrlInput = imageLinkField(formData, "pharmacistPhotoUrl", "/dashboard/store");
   const file = formData.get("pharmacistPhotoFile") as File | null;
 
   // undefined => leave the stored image unchanged; null => clear it.
@@ -230,7 +241,7 @@ export async function updateStoreAction(formData: FormData) {
 
   // --- storefront/shop cover photo handling ------------------------------
   const removeShopImage = formData.get("removeShopImage") === "on";
-  const shopImageUrlInput = String(formData.get("shopImageUrl") || "").trim() || null;
+  const shopImageUrlInput = imageLinkField(formData, "shopImageUrl", "/dashboard/store");
   const shopFile = formData.get("shopImageFile") as File | null;
 
   const shopFields: {
@@ -258,6 +269,23 @@ export async function updateStoreAction(formData: FormData) {
     shopFields.shopImageMime = shopFile.type;
   }
   shopFields.shopImageUrl = removeShopImage ? null : shopImageUrlInput;
+
+  // An upload outranks a link, so a NEW link pasted while an old upload exists
+  // was silently ignored. A changed link now replaces the upload.
+  const current = await prisma.store.findUnique({
+    where: { id: session!.storeId },
+    select: { shopImageUrl: true, pharmacist: { select: { photoUrl: true } } },
+  });
+  if (!removeShopImage && shopFields.shopImageData === undefined && shopImageUrlInput &&
+      shopImageUrlInput !== current?.shopImageUrl) {
+    shopFields.shopImageData = null;
+    shopFields.shopImageMime = null;
+  }
+  if (!removePhoto && photoFields.photoData === undefined && photoUrlInput &&
+      photoUrlInput !== current?.pharmacist?.photoUrl) {
+    photoFields.photoData = null;
+    photoFields.photoMime = null;
+  }
 
   const TEMPLATE_KEYS = ["classic", "modern", "minimal", "bold", "clinical", "warm", "royal"];
   const templateInput = String(formData.get("template") || "").trim();
@@ -310,9 +338,20 @@ export async function updateReminderSettingsAction(formData: FormData) {
   redirect("/dashboard/reminders?saved=1");
 }
 
+const TEST_REMINDERS_PER_HOUR = 3;
+const TEST_REMINDER_WINDOW_MS = 60 * 60 * 1000;
+
 export async function sendTestReminderAction() {
   const session = await getSession();
   if (!session) redirect("/login");
+
+  // Each real send costs money and pings the shop's phone: at most 3 messages
+  // per store per hour (counted from the reminder log, so it holds across
+  // server restarts and processes).
+  const recent = await prisma.reminderLog.count({
+    where: { storeId: session!.storeId, createdAt: { gte: new Date(Date.now() - TEST_REMINDER_WINDOW_MS) } },
+  });
+  if (recent >= TEST_REMINDERS_PER_HOUR) redirect("/dashboard/reminders?tested=limited");
 
   const outcome = await sendReminderForStore(session!.storeId);
   revalidatePath("/dashboard/reminders");
@@ -594,7 +633,7 @@ async function readProductImageFields(
   const fields: { imageData?: Uint8Array<ArrayBuffer> | null; imageMime?: string | null; imageUrl?: string | null } = {};
 
   const removeImage = formData.get("removeImage") === "on";
-  const urlInput = String(formData.get("imageUrl") || "").trim() || null;
+  const urlInput = imageLinkField(formData, "imageUrl", "/dashboard/products");
   const file = formData.get("imageFile") as File | null;
 
   if (removeImage) {
@@ -678,6 +717,14 @@ export async function updateProductAction(formData: FormData) {
   }
 
   const image = await readProductImageFields(formData);
+  // A changed link replaces an earlier upload (uploads outrank links).
+  if (image.imageData === undefined && image.imageUrl) {
+    const cur = await prisma.product.findFirst({ where: { id, storeId: session!.storeId }, select: { imageUrl: true } });
+    if (cur && image.imageUrl !== cur.imageUrl) {
+      image.imageData = null;
+      image.imageMime = null;
+    }
+  }
 
   // Scope to this store's own products (IDOR-safe).
   await prisma.product.updateMany({
@@ -735,7 +782,7 @@ export async function adminUpdateStoreAction(formData: FormData) {
 
   // --- storefront/shop background photo (same handling as the owner form) ---
   const removeShopImage = formData.get("removeShopImage") === "on";
-  const shopImageUrlInput = String(formData.get("shopImageUrl") || "").trim() || null;
+  const shopImageUrlInput = imageLinkField(formData, "shopImageUrl", `/admin/stores/${storeId}`);
   const shopFile = formData.get("shopImageFile") as File | null;
 
   const shopFields: {
@@ -766,6 +813,14 @@ export async function adminUpdateStoreAction(formData: FormData) {
   // plain publish/fee save doesn't wipe an existing URL.
   if (removeShopImage || shopImageUrlInput !== null) {
     shopFields.shopImageUrl = removeShopImage ? null : shopImageUrlInput;
+  }
+  // A changed link replaces an earlier upload (uploads outrank links).
+  if (!removeShopImage && shopFields.shopImageData === undefined && shopImageUrlInput) {
+    const cur = await prisma.store.findUnique({ where: { id: storeId }, select: { shopImageUrl: true } });
+    if (shopImageUrlInput !== cur?.shopImageUrl) {
+      shopFields.shopImageData = null;
+      shopFields.shopImageMime = null;
+    }
   }
 
   await prisma.store.update({

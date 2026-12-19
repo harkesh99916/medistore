@@ -92,7 +92,7 @@ describe("complianceGaps", () => {
     stockUpdatedAt: new Date(), shopImageUrl: null, shopImageData: null, shopImageMime: null,
     whatsappNumber: null, whatsappOptIn: true, lastReminderAt: null, createdAt: new Date(), updatedAt: new Date(),
   } as unknown as import("@prisma/client").Store;
-  const ph = { name: "P", regNumber: "R1", photoUrl: "https://x/p.jpg", photoMime: null };
+  const ph = { name: "P", regNumber: "R1", photoUrl: "https://cdn.example.com/p.jpg", photoMime: null };
 
   test("complete store has no gaps (publishing is not itself a requirement)", () => {
     assert.deepEqual(complianceGaps(base, ph), []);

@@ -11,6 +11,8 @@ export const dynamic = "force-dynamic";
 const ERRORS: Record<string, string> = {
   phototype: "Photo must be a JPG, PNG, WEBP or GIF image (SVG is not allowed).",
   photosize: "Photo is too large. Please use an image under 2 MB.",
+  photourl: "That image link won't display. Paste a full link starting with https:// that opens the picture itself.",
+  photoshare: "Google Drive / Photos, OneDrive and Dropbox share links open a web page, not a picture. Please upload the photo instead.",
   noname: "Store name can't be empty. Nothing was saved.",
 };
 

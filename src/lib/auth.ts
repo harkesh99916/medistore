@@ -4,10 +4,23 @@ import { SignJWT, jwtVerify } from "jose";
 import { cache } from "react";
 import { prisma } from "@/lib/db";
 
-if (!process.env.AUTH_SECRET && process.env.NODE_ENV === "production") {
-  throw new Error(
-    "AUTH_SECRET must be set in production — refusing to sign sessions with a default secret.",
-  );
+/**
+ * In production the signing key must be a real secret: not missing, not the
+ * .env.example placeholder, and long enough that it can't be guessed —
+ * otherwise anyone could forge an admin session.
+ */
+export function authSecretProblem(value: string | undefined): string | null {
+  if (!value) return "AUTH_SECRET must be set in production";
+  if (/^(change-me|changeme|secret|dev-insecure-secret-change-me)$/i.test(value.trim())) {
+    return "AUTH_SECRET is still the example placeholder";
+  }
+  if (value.length < 32) return "AUTH_SECRET must be at least 32 characters";
+  return null;
+}
+
+if (process.env.NODE_ENV === "production") {
+  const problem = authSecretProblem(process.env.AUTH_SECRET);
+  if (problem) throw new Error(`${problem} — refusing to sign sessions with a weak secret.`);
 }
 
 const secret = new TextEncoder().encode(

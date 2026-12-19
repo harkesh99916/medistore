@@ -18,6 +18,10 @@ const TEST_MSG: Record<string, { cls: string; text: string }> = {
     text: "Add a WhatsApp number above and save your settings first, then send a test reminder.",
   },
   failed: { cls: "bg-red-50 text-red-700", text: "Test reminder failed — please check the recent reminders below and try again." },
+  limited: {
+    cls: "bg-amber-50 text-amber-800",
+    text: "You've sent 3 reminders in the last hour. Please wait a while before sending another test.",
+  },
 };
 
 export default async function RemindersPage({

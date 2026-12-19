@@ -13,9 +13,49 @@ export function isAllowedPhotoMime(mime: string | null | undefined): boolean {
   return !!mime && ALLOWED_PHOTO_MIMES.includes(mime.toLowerCase());
 }
 
+// Share pages from these hosts are web pages, not images — they never display
+// in an <img>, so a pasted "view" link would leave a broken photo.
+const SHARE_PAGE_HOSTS = [
+  "drive.google.com",
+  "docs.google.com",
+  "photos.google.com",
+  "photos.app.goo.gl",
+  "1drv.ms",
+  "onedrive.live.com",
+  "www.dropbox.com",
+  "dropbox.com",
+];
+
+/**
+ * Check a pasted external image link. Only full https:// addresses work on the
+ * (https) site: "www.x.com/a.jpg" would be read as a page on our own site, and
+ * http:// images can be blocked as mixed content.
+ */
+export function checkExternalImageUrl(
+  input: string | null | undefined,
+): { ok: true; url: string | null } | { ok: false; reason: "invalid" | "sharepage" } {
+  const raw = (input ?? "").trim();
+  if (!raw) return { ok: true, url: null };
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    return { ok: false, reason: "invalid" };
+  }
+  if (u.protocol !== "https:" || !u.hostname.includes(".")) return { ok: false, reason: "invalid" };
+  if (SHARE_PAGE_HOSTS.includes(u.hostname.toLowerCase())) return { ok: false, reason: "sharepage" };
+  return { ok: true, url: u.toString() };
+}
+
+/** A stored external link only if it can actually display (older rows may not). */
+function usableUrl(url: string | null | undefined): string | null {
+  const r = checkExternalImageUrl(url);
+  return r.ok ? r.url : null;
+}
+
 export function hasPharmacistPhoto(p: PharmacistPhotoInfo | null | undefined): boolean {
   if (!p) return false;
-  return !!p.photoMime || !!(p.photoUrl && p.photoUrl.trim());
+  return !!p.photoMime || !!usableUrl(p.photoUrl);
 }
 
 /**
@@ -32,8 +72,7 @@ export function pharmacistPhotoSrc(
   if (p.photoMime) {
     return `/api/photo/${storeId}${version ? `?v=${version}` : ""}`;
   }
-  if (p.photoUrl && p.photoUrl.trim()) return p.photoUrl.trim();
-  return null;
+  return usableUrl(p.photoUrl);
 }
 
 export type ShopImageInfo = {
@@ -54,8 +93,7 @@ export function shopImageSrc(
   if (s.shopImageMime) {
     return `/api/shop-photo/${storeId}${version ? `?v=${version}` : ""}`;
   }
-  if (s.shopImageUrl && s.shopImageUrl.trim()) return s.shopImageUrl.trim();
-  return null;
+  return usableUrl(s.shopImageUrl);
 }
 
 export type ProductImageInfo = {
@@ -77,6 +115,5 @@ export function productPhotoSrc(
   if (p.imageMime) {
     return `/api/product-photo/${productId}${version ? `?v=${version}` : ""}`;
   }
-  if (p.imageUrl && p.imageUrl.trim()) return p.imageUrl.trim();
-  return null;
+  return usableUrl(p.imageUrl);
 }

@@ -13,6 +13,8 @@ const ERRORS: Record<string, string> = {
   missing: "Please fill in name, category and selling price.",
   phototype: "Image must be a JPG, PNG, WEBP or GIF (SVG is not allowed).",
   photosize: "Image is too large. Please use a file under 2 MB.",
+  photourl: "That image link won't display. Paste a full link starting with https:// that opens the picture itself.",
+  photoshare: "Google Drive / Photos, OneDrive and Dropbox share links open a web page, not a picture. Please upload the photo instead.",
 };
 
 // Suggested categories (free text — owners can type their own too).

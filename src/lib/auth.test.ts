@@ -14,3 +14,12 @@ test("sessions issued before a password change are rejected", () => {
 test("users who never changed their password keep their sessions", () => {
   assert.equal(sessionStillValid(0, null), true);
 });
+
+import { authSecretProblem } from "./auth";
+
+test("weak or placeholder AUTH_SECRET values are refused", () => {
+  assert.notEqual(authSecretProblem(undefined), null);
+  assert.notEqual(authSecretProblem("change-me"), null);
+  assert.notEqual(authSecretProblem("short-secret"), null);
+  assert.equal(authSecretProblem("x".repeat(64)), null);
+});
