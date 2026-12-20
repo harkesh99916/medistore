@@ -48,14 +48,14 @@ export function checkExternalImageUrl(
 }
 
 /** A stored external link only if it can actually display (older rows may not). */
-function usableUrl(url: string | null | undefined): string | null {
+export function usableImageUrl(url: string | null | undefined): string | null {
   const r = checkExternalImageUrl(url);
   return r.ok ? r.url : null;
 }
 
 export function hasPharmacistPhoto(p: PharmacistPhotoInfo | null | undefined): boolean {
   if (!p) return false;
-  return !!p.photoMime || !!usableUrl(p.photoUrl);
+  return !!p.photoMime || !!usableImageUrl(p.photoUrl);
 }
 
 /**
@@ -72,7 +72,7 @@ export function pharmacistPhotoSrc(
   if (p.photoMime) {
     return `/api/photo/${storeId}${version ? `?v=${version}` : ""}`;
   }
-  return usableUrl(p.photoUrl);
+  return usableImageUrl(p.photoUrl);
 }
 
 export type ShopImageInfo = {
@@ -93,7 +93,7 @@ export function shopImageSrc(
   if (s.shopImageMime) {
     return `/api/shop-photo/${storeId}${version ? `?v=${version}` : ""}`;
   }
-  return usableUrl(s.shopImageUrl);
+  return usableImageUrl(s.shopImageUrl);
 }
 
 export type ProductImageInfo = {
@@ -115,5 +115,5 @@ export function productPhotoSrc(
   if (p.imageMime) {
     return `/api/product-photo/${productId}${version ? `?v=${version}` : ""}`;
   }
-  return usableUrl(p.imageUrl);
+  return usableImageUrl(p.imageUrl);
 }

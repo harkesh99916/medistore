@@ -50,7 +50,9 @@ export function mapRow(r: RawRow): Prisma.MedicineCreateManyInput | null {
     .replace(/\s+/g, " ")
     .trim();
 
-  const price = parseFloat((r["price(₹)"] ?? "").replace(/[^0-9.]/g, ""));
+  const rawPrice = (r["price(₹)"] ?? "").replace(/(?<=[a-zA-Z])\./g, " ").replace(/,/g, "");
+  const priceMatch = rawPrice.match(/\d+(?:\.\d+)?|\.\d+/);
+  const price = priceMatch && !/^\s*(-|\(|−)/.test(rawPrice) ? parseFloat(priceMatch[0]) : NaN;
   const pack = (r.pack_size_label ?? "").trim();
 
   return {

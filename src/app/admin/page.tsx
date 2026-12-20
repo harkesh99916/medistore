@@ -75,7 +75,7 @@ export default async function AdminStoresPage({
             </thead>
             <tbody>
               {stores.map((s) => {
-                const paid = s.payments.some((p) => p.paidAt);
+                const paid = s.payments.some((p) => p.paidAt) && !s.payments.some((p) => !p.paidAt);
                 return (
                   <tr key={s.id} className="border-t border-slate-100">
                     <td className="px-4 py-3">

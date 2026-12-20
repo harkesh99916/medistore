@@ -1,9 +1,9 @@
 import { redirect } from "next/navigation";
 import { ImageInput } from "@/components/ImageInput";
-import { getSession } from "@/lib/auth";
+import { requireStoreOwner } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { updateStoreAction } from "@/app/actions";
-import { pharmacistPhotoSrc, shopImageSrc } from "@/lib/photo";
+import { pharmacistPhotoSrc, shopImageSrc, usableImageUrl } from "@/lib/photo";
 import { TEMPLATES } from "@/app/s/[slug]/templates";
 
 export const dynamic = "force-dynamic";
@@ -21,8 +21,7 @@ export default async function StoreDetailsPage({
 }: {
   searchParams: Promise<{ saved?: string; error?: string }>;
 }) {
-  const session = await getSession();
-  if (!session) redirect("/login");
+  const session = await requireStoreOwner();
   const { saved, error } = await searchParams;
 
   const store = await prisma.store.findUnique({
@@ -106,7 +105,7 @@ export default async function StoreDetailsPage({
               <summary className="cursor-pointer">Or use an external image URL</summary>
               <input
                 name="pharmacistPhotoUrl"
-                defaultValue={p?.photoUrl ?? ""}
+                defaultValue={usableImageUrl(p?.photoUrl) ?? ""}
                 placeholder="https://..."
                 className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-500"
               />
@@ -149,7 +148,7 @@ export default async function StoreDetailsPage({
             <summary className="cursor-pointer">Or use an external image URL</summary>
             <input
               name="shopImageUrl"
-              defaultValue={store.shopImageUrl ?? ""}
+              defaultValue={usableImageUrl(store.shopImageUrl) ?? ""}
               placeholder="https://..."
               className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-500"
             />

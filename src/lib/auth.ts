@@ -97,6 +97,19 @@ export async function requireAdmin(): Promise<Session> {
   return session;
 }
 
+/**
+ * Gate store-owner pages and server actions. Redirects to /login when signed
+ * out, and to /admin when the admin account reaches a store-only route (the
+ * admin owns no store, so `storeId` is empty).
+ */
+export async function requireStoreOwner(): Promise<Session> {
+  const session = await getSession();
+  if (!session) redirect("/login");
+  if (session.isAdmin) redirect("/admin");
+  if (!session.storeId) redirect("/login");
+  return session;
+}
+
 export async function destroySession(): Promise<void> {
   const jar = await cookies();
   jar.delete(COOKIE);

@@ -8,6 +8,19 @@ export function digitsOnly(s: string): string {
   return s.replace(/[^0-9]/g, "");
 }
 
+/** Extract the first phone number when multiple numbers are listed ("98765... / 91234..."). */
+export function firstPhoneSegment(s: string | null | undefined): string {
+  const raw = (s ?? "").trim();
+  if (!raw) return "";
+  return raw.split(/[\/,;|\\\n]|\bor\b/i).find((part) => /\d/.test(part))?.trim() ?? "";
+}
+
+/** Build a clean `tel:` link from a free-text phone string (takes the first number if several are listed). */
+export function telHrefFromPhone(phone: string): string {
+  const first = firstPhoneSegment(phone) || phone;
+  return `tel:${first.replace(/[^\d+]/g, "")}`;
+}
+
 /**
  * A phone number as WhatsApp needs it: digits with the country code, no "+".
  *
@@ -15,12 +28,15 @@ export function digitsOnly(s: string): string {
  * or with a trunk 0 ("09876543210"). wa.me and the Cloud API read those as a
  * different country, so the link opens the wrong chat or none at all. Numbers
  * that look Indian get "91"; anything already international is left alone.
+ * Returns "" if the input isn't a plausible E.164 phone number (e.g. "N/A",
+ * too short, or a 10-digit STD landline starting with 0).
  */
 export function whatsappDigits(s: string | null | undefined): string {
-  let d = digitsOnly(s ?? "");
+  let d = digitsOnly(firstPhoneSegment(s));
   if (d.startsWith("00")) d = d.slice(2); // 0091... international prefix
   if (d.length === 11 && d.startsWith("0")) d = d.slice(1); // trunk 0
-  if (d.length === 10) d = `91${d}`;
+  if (d.length === 10 && !d.startsWith("0")) d = `91${d}`;
+  if (d.length < 8 || d.length > 15 || d.startsWith("0")) return "";
   return d;
 }
 

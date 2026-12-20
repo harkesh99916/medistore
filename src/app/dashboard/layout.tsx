@@ -1,6 +1,5 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { getSession } from "@/lib/auth";
+import { requireStoreOwner } from "@/lib/auth";
 import { logoutAction } from "@/app/actions";
 
 export default async function DashboardLayout({
@@ -8,9 +7,7 @@ export default async function DashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const session = await getSession();
-  if (!session) redirect("/login");
-  if (session.isAdmin) redirect("/admin");
+  await requireStoreOwner();
 
   return (
     <div className="mx-auto max-w-5xl px-6 py-8">

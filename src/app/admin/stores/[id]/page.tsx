@@ -14,7 +14,7 @@ import {
   togglePaymentPaidAction,
   removePaymentAction,
 } from "@/app/actions";
-import { shopImageSrc } from "@/lib/photo";
+import { shopImageSrc, usableImageUrl } from "@/lib/photo";
 
 export const dynamic = "force-dynamic";
 
@@ -141,6 +141,7 @@ export default async function ManageStorePage({
               <input
                 name="monthlyFee"
                 type="number"
+                min={0}
                 defaultValue={store!.monthlyFee}
                 className="mt-1 w-32 rounded-lg border border-slate-300 px-3 py-2 outline-none focus:border-emerald-500"
               />
@@ -183,7 +184,7 @@ export default async function ManageStorePage({
               <summary className="cursor-pointer">Or use an external image URL</summary>
               <input
                 name="shopImageUrl"
-                defaultValue={store!.shopImageUrl ?? ""}
+                defaultValue={usableImageUrl(store!.shopImageUrl) ?? ""}
                 placeholder="https://..."
                 className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-500"
               />
@@ -229,8 +230,18 @@ export default async function ManageStorePage({
             <input
               name="amount"
               type="number"
+              min={0}
               defaultValue={store!.monthlyFee}
               className="mt-1 w-28 rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-500"
+            />
+          </label>
+          <label className="block">
+            <span className="text-xs font-medium text-slate-500">Note</span>
+            <input
+              name="note"
+              type="text"
+              placeholder="Optional note (e.g. UTR)"
+              className="mt-1 w-44 rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-500"
             />
           </label>
           <label className="block">
@@ -273,6 +284,7 @@ export default async function ManageStorePage({
                   <span className="font-semibold text-slate-800">{p.periodMonth}</span>
                   <span className="text-slate-600">{inr(p.amount)}</span>
                   {p.method && <span className="text-slate-400">· {p.method}</span>}
+                  {p.note && <span className="text-slate-400">· {p.note}</span>}
                   {p.paidAt && (
                     <span className="text-slate-400">· {formatDateIST(p.paidAt)}</span>
                   )}

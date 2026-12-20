@@ -1,15 +1,14 @@
 import Link from "next/link";
 import { publicBaseUrl } from "@/lib/baseUrl";
 import { redirect } from "next/navigation";
-import { getSession } from "@/lib/auth";
+import { requireStoreOwner } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { buildChecklist } from "@/lib/compliance";
 
 export const dynamic = "force-dynamic";
 
 export default async function DashboardOverview() {
-  const session = await getSession();
-  if (!session) redirect("/login");
+  const session = await requireStoreOwner();
 
   const store = await prisma.store.findUnique({
     where: { id: session.storeId },

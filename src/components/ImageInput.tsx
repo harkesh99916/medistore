@@ -4,6 +4,8 @@ import { useState } from "react";
 
 /** Server limit per photo (keep in sync with MAX_PHOTO_BYTES in lib/photo.ts). */
 const MAX_BYTES = 2_000_000;
+/** Server-accepted raster MIME types (keep in sync with ALLOWED_PHOTO_MIMES in lib/photo.ts). */
+const SERVER_ALLOWED_MIMES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
 /** Longest side after shrinking — plenty for any place a photo is shown. */
 const MAX_SIDE = 1600;
 
@@ -27,14 +29,25 @@ export function ImageInput({ name, className }: { name: string; className?: stri
     const file = input.files?.[0];
     if (!file) return;
 
+    const mimeAllowedOnServer = SERVER_ALLOWED_MIMES.has(file.type.toLowerCase());
     let out: File = file;
+    let convertedFormat = false;
     // GIFs may be animated; redrawing would keep only the first frame.
     if (file.type !== "image/gif") {
+      // Block premature form submission while the browser decodes and resizes.
+      input.setCustomValidity("Preparing photo, please wait a moment…");
       try {
         const shrunk = await shrink(file);
-        if (shrunk && shrunk.size < file.size) out = shrunk;
+        // Keep the JPEG if it is smaller OR if the original format (e.g. AVIF /
+        // HEIC / BMP) would be rejected by the server anyway.
+        if (shrunk && (shrunk.size < file.size || !mimeAllowedOnServer)) {
+          out = shrunk;
+          convertedFormat = !mimeAllowedOnServer;
+        }
       } catch {
         /* unreadable here (e.g. HEIC on some browsers) — fall back to the original */
+      } finally {
+        input.setCustomValidity("");
       }
     }
 
@@ -44,11 +57,18 @@ export function ImageInput({ name, className }: { name: string; className?: stri
       input.files = dt.files;
     }
 
-    if (out.size > MAX_BYTES) {
+    if (!SERVER_ALLOWED_MIMES.has(out.type.toLowerCase())) {
+      const msg = "This image format isn't supported — please choose a JPG, PNG, WebP or GIF.";
+      input.setCustomValidity(msg);
+      setNote({ text: msg, bad: true });
+      input.reportValidity();
+    } else if (out.size > MAX_BYTES) {
       const msg = `This photo is ${(out.size / 1e6).toFixed(1)} MB — please choose one under 2 MB.`;
       input.setCustomValidity(msg);
       setNote({ text: msg, bad: true });
       input.reportValidity();
+    } else if (convertedFormat) {
+      setNote({ text: `Converted to JPG for the web (${Math.round(out.size / 1000)} KB)` });
     } else if (out !== file) {
       setNote({ text: `Resized for the web: ${(file.size / 1e6).toFixed(1)} MB → ${Math.round(out.size / 1000)} KB` });
     }

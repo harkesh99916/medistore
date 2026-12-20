@@ -3,6 +3,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { TEMPLATES } from "@/app/s/[slug]/templates";
 import { contactChannels, hasAnyContact } from "@/lib/contact";
+import { findExampleStoreSlug } from "@/lib/demoSample";
 
 export const dynamic = "force-dynamic";
 
@@ -21,9 +22,11 @@ const STEPS: [string, string][] = [
   ["3. Keep stock updated", "Log in weekly to refresh stock — the page shows your compliance is current."],
 ];
 
-export default function HomePage() {
+export default async function HomePage() {
   const contact = contactChannels();
   const hasContact = hasAnyContact(contact);
+  const exampleSlug = await findExampleStoreSlug();
+  const exampleHref = exampleSlug ? `/s/${exampleSlug}` : "/templates/preview/classic";
 
   return (
     <div className="min-h-screen bg-white">
@@ -56,7 +59,7 @@ export default function HomePage() {
               Get your website — ₹500/mo
             </a>
             <Link
-              href="/s/sunrise-medical"
+              href={exampleHref}
               className="rounded-lg border border-white/20 px-6 py-3 font-semibold text-white hover:bg-white/10"
             >
               See a live example →

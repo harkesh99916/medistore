@@ -1,4 +1,4 @@
-import { whatsappDigits } from "@/lib/whatsapp";
+import { whatsappDigits, telHrefFromPhone } from "@/lib/whatsapp";
 
 /**
  * Public contact channels for the marketing page, read from server-side env
@@ -23,7 +23,7 @@ export function contactChannels(): ContactChannels {
 
   return {
     whatsapp: waDigits ? `https://wa.me/${waDigits}` : null,
-    phone: phone ? `tel:${phone.replace(/[^\d+]/g, "")}` : null,
+    phone: phone ? telHrefFromPhone(phone) : null,
     email: email ? `mailto:${email}` : null,
     phoneLabel: phone || null,
     emailLabel: email || null,

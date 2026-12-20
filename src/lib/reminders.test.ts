@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { stockNeedsReminder, REMIND_AFTER_DAYS } from "./reminders";
+import { stockNeedsReminder, isReminderOnCooldown, REMIND_AFTER_DAYS } from "./reminders";
 import { buildWhatsAppPayload } from "./whatsapp";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -35,4 +35,13 @@ test("template params drop newlines; plain text payload unchanged", () => {
   assert.deepEqual(buildWhatsAppPayload("91", "hello"), {
     messaging_product: "whatsapp", to: "91", type: "text", text: { body: "hello" },
   });
+});
+
+test("isReminderOnCooldown allows 2-hour cron-schedule jitter", () => {
+  const now = Date.UTC(2026, 11, 19, 6);
+  assert.equal(isReminderOnCooldown(null, now), false);
+  assert.equal(isReminderOnCooldown(new Date(now - 24 * 60 * 60 * 1000), now), true);
+  // 47h 59m ago (daily cron running 1 min earlier 2 days later) must not skip a day.
+  assert.equal(isReminderOnCooldown(new Date(now - (48 * 60 - 1) * 60 * 1000), now), false);
+  assert.equal(isReminderOnCooldown(new Date(now - 46 * 60 * 60 * 1000), now), false);
 });

@@ -3,6 +3,9 @@ import type { Metadata } from "next";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { TEMPLATES } from "@/app/s/[slug]/templates";
+import { findExampleStoreSlug } from "@/lib/demoSample";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Website designs — MediStore Compliance",
@@ -10,10 +13,8 @@ export const metadata: Metadata = {
     "Browse the public-page designs for your FSDA-compliant medical store website: Classic, Modern, Minimal, Bold, Clinical, Warm and Royal.",
 };
 
-// The seeded demo store used for every live preview.
-const DEMO_SLUG = "sunrise-medical";
-
-export default function TemplatesGalleryPage() {
+export default async function TemplatesGalleryPage() {
+  const liveSlug = await findExampleStoreSlug();
   return (
     <div className="min-h-screen">
       <SiteHeader />
@@ -33,10 +34,12 @@ export default function TemplatesGalleryPage() {
 
         <div className="mt-10 grid gap-8 lg:grid-cols-2">
           {TEMPLATES.map((tpl) => {
-            const previewUrl = `/s/${DEMO_SLUG}?t=${tpl.key}`;
+            const previewUrl = liveSlug
+              ? `/s/${liveSlug}?t=${tpl.key}`
+              : `/templates/preview/${tpl.key}`;
             // The iframe loads a non-interactive variant (no client components, so
             // no React hydration inside the preview); the links open the full page.
-            const iframeUrl = `${previewUrl}&preview=1`;
+            const iframeUrl = liveSlug ? `${previewUrl}&preview=1` : `${previewUrl}?preview=1`;
             return (
               <div
                 key={tpl.key}

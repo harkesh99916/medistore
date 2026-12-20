@@ -1,10 +1,20 @@
 import { prisma } from "@/lib/db";
 import { publicBaseUrl } from "@/lib/baseUrl";
-import { daysSince, relativeDays, STOCK_FRESH_WINDOW_DAYS } from "@/lib/compliance";
+import { relativeDays, STOCK_FRESH_WINDOW_DAYS } from "@/lib/compliance";
 import { sendWhatsApp, reminderTemplateName, whatsappConfigured } from "@/lib/whatsapp";
 
 // Don't re-send a reminder to the same store within this many days.
 export const REMINDER_COOLDOWN_DAYS = 2;
+const DAY_MS = 24 * 60 * 60 * 1000;
+// Allow 2 hours of daily cron-schedule jitter so a job running a few seconds or
+// minutes earlier 2 days later doesn't skip that day and wait 3 days.
+const COOLDOWN_JITTER_GRACE_MS = 2 * 60 * 60 * 1000;
+
+/** True if a scheduled reminder was sent within the cooldown window. */
+export function isReminderOnCooldown(lastReminderAt: Date | null, now: number = Date.now()): boolean {
+  if (!lastReminderAt) return false;
+  return now - lastReminderAt.getTime() < REMINDER_COOLDOWN_DAYS * DAY_MS - COOLDOWN_JITTER_GRACE_MS;
+}
 
 // Start reminding this many days after the last stock update — before the
 // 7-day freshness window runs out, so the shop can update in time instead of
@@ -62,6 +72,7 @@ type Summary = {
 async function dispatch(
   store: { id: string; name: string; whatsappNumber: string | null },
   lastUpload: Date | null,
+  opts?: { isTest?: boolean },
 ): Promise<ReminderOutcome> {
   if (!store.whatsappNumber) {
     return { storeId: store.id, name: store.name, status: "failed", detail: "No WhatsApp number" };
@@ -112,7 +123,9 @@ async function dispatch(
     },
   });
 
-  if (result.ok) {
+  // Manual test sends must NOT touch lastReminderAt, otherwise testing settings
+  // puts the store on cooldown and silences real scheduled reminders for 2 days.
+  if (result.ok && !opts?.isTest) {
     await prisma.store.update({
       where: { id: store.id },
       data: { lastReminderAt: new Date() },
@@ -138,8 +151,7 @@ export async function runStockReminders(opts?: { force?: boolean }): Promise<Sum
   for (const store of stores) {
     const lastUpload = store.stockUpdatedAt;
     const needs = stockNeedsReminder(store.stockUpdatedAt);
-    const recentlyReminded =
-      store.lastReminderAt !== null && daysSince(store.lastReminderAt) < REMINDER_COOLDOWN_DAYS;
+    const recentlyReminded = isReminderOnCooldown(store.lastReminderAt);
 
     if (!opts?.force && (!needs || recentlyReminded)) {
       summary.skipped++;
@@ -157,9 +169,12 @@ export async function runStockReminders(opts?: { force?: boolean }): Promise<Sum
 }
 
 /** Send a single reminder to one store now, regardless of staleness. */
-export async function sendReminderForStore(storeId: string): Promise<ReminderOutcome> {
+export async function sendReminderForStore(
+  storeId: string,
+  opts?: { isTest?: boolean },
+): Promise<ReminderOutcome> {
   const store = await prisma.store.findUnique({ where: { id: storeId } });
   if (!store) return { storeId, name: "", status: "failed", detail: "Store not found" };
 
-  return dispatch(store, store.stockUpdatedAt);
+  return dispatch(store, store.stockUpdatedAt, opts);
 }

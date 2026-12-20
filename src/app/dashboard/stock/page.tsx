@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { getSession } from "@/lib/auth";
+import { requireStoreOwner } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import {
   importStockFileAction,
@@ -18,6 +18,7 @@ const ERRORS: Record<string, string> = {
   empty: "No valid rows found. Check the file matches the template.",
   toobig: "File is too large. Please upload a file under 5 MB.",
   xls: "This is an old Excel .xls file, which we can't read. Open it in Excel and use File → Save As → Excel Workbook (.xlsx) or CSV, then upload that.",
+  corrupt: "We couldn't read this Excel file (it may be password-protected, corrupted, or saved in another format). Open it in Excel and use File → Save As → Excel Workbook (.xlsx) or CSV, then upload that.",
 };
 
 function errorMessage(error: string | undefined, rows: string | undefined): string | null {
@@ -32,11 +33,11 @@ function errorMessage(error: string | undefined, rows: string | undefined): stri
 export default async function StockPage({
   searchParams,
 }: {
-  searchParams: Promise<{ uploaded?: string; error?: string; confirmed?: string; rows?: string }>;
+  searchParams: Promise<{ imported?: string; uploaded?: string; error?: string; confirmed?: string; rows?: string }>;
 }) {
-  const session = await getSession();
-  if (!session) redirect("/login");
-  const { uploaded, error, confirmed, rows } = await searchParams;
+  const session = await requireStoreOwner();
+  const { imported, uploaded, error, confirmed, rows } = await searchParams;
+  const importedCount = imported ?? uploaded;
   const errorText = errorMessage(error, rows);
 
   const store = await prisma.store.findUnique({
@@ -62,9 +63,9 @@ export default async function StockPage({
         </span>
       </div>
 
-      {uploaded && (
+      {importedCount && (
         <p className="rounded-lg bg-emerald-50 px-4 py-2 text-sm text-emerald-700">
-          Imported {uploaded} item(s) from CSV.
+          Imported {importedCount} item(s).
         </p>
       )}
       {confirmed && (

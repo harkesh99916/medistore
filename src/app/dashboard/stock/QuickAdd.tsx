@@ -31,25 +31,42 @@ export default function QuickAdd() {
   const [q, setQ] = useState("");
   const [results, setResults] = useState<Medicine[]>([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (q.trim().length < 2) {
       setResults([]);
+      setError(null);
       setLoading(false); // clear a spinner left over from a longer query
       return;
     }
     setLoading(true);
+    setError(null);
     const ctrl = new AbortController();
     const id = setTimeout(async () => {
       try {
         const res = await fetch(`/api/medicines?q=${encodeURIComponent(q.trim())}`, {
           signal: ctrl.signal,
         });
+        if (!res.ok) {
+          setResults([]);
+          setError(
+            res.status === 401
+              ? "Your session expired — please log in again."
+              : res.status === 429
+                ? "Too many searches — please wait a few seconds."
+                : "Could not search the catalogue right now.",
+          );
+          return;
+        }
         const data = await res.json();
         setResults(data.medicines ?? []);
       } catch (e) {
         // Ignore aborts (a newer keystroke superseded this fetch).
-        if ((e as Error)?.name !== "AbortError") setResults([]);
+        if ((e as Error)?.name !== "AbortError") {
+          setResults([]);
+          setError("Could not search the catalogue right now.");
+        }
       } finally {
         if (!ctrl.signal.aborted) setLoading(false);
       }
@@ -77,7 +94,9 @@ export default function QuickAdd() {
       <div className="mt-3 divide-y divide-slate-100">
         {loading && <p className="py-3 text-sm text-slate-400">Searching…</p>}
 
-        {!loading && q.trim().length >= 2 && results.length === 0 && (
+        {!loading && error && <p className="py-3 text-sm text-red-600">{error}</p>}
+
+        {!loading && !error && q.trim().length >= 2 && results.length === 0 && (
           <p className="py-3 text-sm text-slate-400">
             No match. You can still add it via the CSV import below.
           </p>

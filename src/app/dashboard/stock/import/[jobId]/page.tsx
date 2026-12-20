@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { getSession } from "@/lib/auth";
+import { requireStoreOwner } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { TARGET_FIELDS, type Mapping } from "@/lib/import";
 import ImportMapper from "./ImportMapper";
@@ -13,8 +13,7 @@ export default async function ImportPreviewPage({
   params: Promise<{ jobId: string }>;
   searchParams: Promise<{ error?: string }>;
 }) {
-  const session = await getSession();
-  if (!session) redirect("/login");
+  const session = await requireStoreOwner();
   const { jobId } = await params;
   const { error } = await searchParams;
 
@@ -46,7 +45,7 @@ export default async function ImportPreviewPage({
 
       {error === "nomap" && (
         <p className="rounded-lg bg-red-50 px-4 py-2 text-sm text-red-700">
-          Nothing to import — make sure the <strong>Medicine name</strong> column is mapped.
+          Nothing to import — make sure the <strong>Medicine name</strong> column is mapped to a column containing medicine names.
         </p>
       )}
 

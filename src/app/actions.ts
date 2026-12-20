@@ -7,10 +7,11 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { createSession, destroySession, getSession, requireAdmin } from "@/lib/auth";
+import { createSession, destroySession, getSession, requireAdmin, requireStoreOwner } from "@/lib/auth";
 import { MAX_PHOTO_BYTES, isAllowedPhotoMime, checkExternalImageUrl } from "@/lib/photo";
 import { sendReminderForStore } from "@/lib/reminders";
-import { rateLimit, clientIpFrom } from "@/lib/ratelimit";
+import { clientIpFrom, isRateLimited, recordHit, resetRateLimit } from "@/lib/ratelimit";
+import { whatsappDigits } from "@/lib/whatsapp";
 import { periodMonthIST } from "@/lib/billing";
 import { complianceGaps } from "@/lib/compliance";
 import {
@@ -23,6 +24,8 @@ import {
   UnsupportedFileError,
   cleanName,
   nameKey,
+  toNumber,
+  toInt,
   type Mapping,
 } from "@/lib/import";
 import { slugify, normalizeCustomSlug } from "@/lib/slug";
@@ -58,6 +61,7 @@ export async function adminCreateStoreAction(
 
   if (!email || !password || !storeName) return { error: "missing" };
   if (password.length < 6) return { error: "weak" };
+  if (ownerWhatsapp && !whatsappDigits(ownerWhatsapp)) return { error: "badphone" };
 
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) return { error: "exists" };
@@ -118,23 +122,31 @@ export async function loginAction(formData: FormData) {
   const email = String(formData.get("email") || "").trim().toLowerCase();
   const password = String(formData.get("password") || "");
 
-  // Rate-limit per IP+email (5 / 10 min), per IP overall (30 / 10 min), and per
-  // email from anywhere (20 / 10 min). The per-email cap holds even if an
-  // attacker cycles through many IPs, so one account can't be brute-forced.
-  const ip = clientIpFrom((await headers()).get("x-forwarded-for"));
+  // Only FAILED attempts are counted. Hard limits are per IP+email (5 / 10 min)
+  // and per IP (30 / 10 min). The per-email limit (20 failures / 10 min from
+  // anywhere) does NOT lock the account — that would let anyone who knows an
+  // email (e.g. the admin's) block its owner forever. Instead it slows every
+  // further failed attempt down, which still defeats distributed guessing.
+  const h = await headers();
+  const ip = clientIpFrom(h.get("x-forwarded-for"), h.get("x-real-ip") ?? h.get("cf-connecting-ip"));
   const window = 10 * 60 * 1000;
-  if (
-    !rateLimit(`login:${ip}:${email}`, 5, window) ||
-    !rateLimit(`login-ip:${ip}`, 30, window) ||
-    !rateLimit(`login-email:${email}`, 20, window)
-  ) {
+  const pairKey = `login:${ip}:${email}`;
+  const ipKey = `login-ip:${ip}`;
+  const emailKey = `login-email:${email}`;
+  if (isRateLimited(pairKey, 5) || (ip !== "unknown" && isRateLimited(ipKey, 30))) {
     redirect("/login?error=ratelimited");
   }
+  const emailThrottled = isRateLimited(emailKey, 20);
 
   const user = await prisma.user.findUnique({ where: { email } });
   if (!user || !(await bcrypt.compare(password, user.password))) {
+    recordHit(pairKey, window);
+    recordHit(ipKey, window);
+    recordHit(emailKey, window);
+    if (emailThrottled) await new Promise((r) => setTimeout(r, 2000));
     redirect("/login?error=invalid");
   }
+  resetRateLimit(pairKey);
 
   // The single admin account owns no store and lands on the admin panel.
   if (user!.isAdmin) {
@@ -204,8 +216,7 @@ function imageLinkField(formData: FormData, field: string, back: string): string
 }
 
 export async function updateStoreAction(formData: FormData) {
-  const session = await getSession();
-  if (!session) redirect("/login");
+  const session = await requireStoreOwner();
 
   // The name is the store's heading, browser title and QR-standee text — never
   // save it blank (a name of only spaces passes the browser's `required`).
@@ -323,13 +334,17 @@ export async function updateStoreAction(formData: FormData) {
 }
 
 export async function updateReminderSettingsAction(formData: FormData) {
-  const session = await getSession();
-  if (!session) redirect("/login");
+  const session = await requireStoreOwner();
+
+  const whatsappNumber = String(formData.get("whatsappNumber") || "").trim() || null;
+  if (whatsappNumber && !whatsappDigits(whatsappNumber)) {
+    redirect("/dashboard/reminders?error=badnumber");
+  }
 
   await prisma.store.update({
     where: { id: session!.storeId },
     data: {
-      whatsappNumber: String(formData.get("whatsappNumber") || "").trim() || null,
+      whatsappNumber,
       whatsappOptIn: formData.get("whatsappOptIn") === "on",
     },
   });
@@ -342,8 +357,7 @@ const TEST_REMINDERS_PER_HOUR = 3;
 const TEST_REMINDER_WINDOW_MS = 60 * 60 * 1000;
 
 export async function sendTestReminderAction() {
-  const session = await getSession();
-  if (!session) redirect("/login");
+  const session = await requireStoreOwner();
 
   // Each real send costs money and pings the shop's phone: at most 3 messages
   // per store per hour (counted from the reminder log, so it holds across
@@ -353,7 +367,8 @@ export async function sendTestReminderAction() {
   });
   if (recent >= TEST_REMINDERS_PER_HOUR) redirect("/dashboard/reminders?tested=limited");
 
-  const outcome = await sendReminderForStore(session!.storeId);
+  // A test must not start the scheduled-reminder cooldown.
+  const outcome = await sendReminderForStore(session!.storeId, { isTest: true });
   revalidatePath("/dashboard/reminders");
   // A failure with no WhatsApp number isn't a send error — guide the user to add one.
   const status =
@@ -371,58 +386,69 @@ async function touchStock(storeId: string) {
   });
 }
 
+/** Non-negative number from a form field ("Rs. 31.50" → 31.5); null if empty, invalid or negative. */
 function parseNum(v: FormDataEntryValue | null): number | null {
-  const n = parseFloat(String(v ?? "").replace(/[^0-9.]/g, ""));
-  return Number.isNaN(n) ? null : n;
+  return toNumber(String(v ?? ""));
 }
 
+/** Whole quantity from a form field ("12.5" → 13, "-5" → 0, "" → 0). */
 function parseQty(v: FormDataEntryValue | null): number {
-  const n = parseInt(String(v ?? "").replace(/[^0-9]/g, ""), 10);
-  return Number.isNaN(n) ? 0 : n;
+  return toInt(String(v ?? "")) ?? 0;
 }
 
 export async function addStockItemAction(formData: FormData) {
-  const session = await getSession();
-  if (!session) redirect("/login");
+  const session = await requireStoreOwner();
 
-  const name = cleanName(String(formData.get("name") || ""));
+  const name = cleanName(String(formData.get("name") || "")).slice(0, 191);
   if (!name) return;
 
   const quantity = parseQty(formData.get("quantity"));
+  const cap = (s: string) => s.slice(0, 191) || null;
+  const details = {
+    manufacturer: cap(String(formData.get("manufacturer") || "").trim()),
+    brand: cap(String(formData.get("brand") || "").trim()),
+    generic: cap(String(formData.get("generic") || "").trim()),
+    mrp: parseNum(formData.get("mrp")),
+    unit: cap(String(formData.get("unit") || "").trim()),
+  };
 
-  // If this medicine is already in stock, add to its quantity instead of duplicating.
-  const existing = await prisma.stockItem.findFirst({
-    where: { storeId: session!.storeId, name },
+  // Transaction avoids duplicate rows on rapid double-clicks and backfills
+  // any catalogue metadata that a bare CSV import left null.
+  await prisma.$transaction(async (tx) => {
+    const existing = await tx.stockItem.findFirst({
+      where: { storeId: session.storeId, name },
+    });
+
+    if (existing) {
+      await tx.stockItem.update({
+        where: { id: existing.id },
+        data: {
+          quantity: (existing.quantity ?? 0) + quantity,
+          manufacturer: existing.manufacturer ?? details.manufacturer,
+          brand: existing.brand ?? details.brand,
+          generic: existing.generic ?? details.generic,
+          mrp: existing.mrp ?? details.mrp,
+          unit: existing.unit ?? details.unit,
+        },
+      });
+    } else {
+      await tx.stockItem.create({
+        data: { storeId: session.storeId, name, quantity, ...details },
+      });
+    }
+
+    await tx.store.update({
+      where: { id: session.storeId },
+      data: { stockUpdatedAt: new Date() },
+    });
   });
 
-  if (existing) {
-    await prisma.stockItem.update({
-      where: { id: existing.id },
-      data: { quantity: (existing.quantity ?? 0) + quantity },
-    });
-  } else {
-    await prisma.stockItem.create({
-      data: {
-        storeId: session!.storeId,
-        name,
-        manufacturer: String(formData.get("manufacturer") || "").trim() || null,
-        brand: String(formData.get("brand") || "").trim() || null,
-        generic: String(formData.get("generic") || "").trim() || null,
-        mrp: parseNum(formData.get("mrp")),
-        unit: String(formData.get("unit") || "").trim() || null,
-        quantity,
-      },
-    });
-  }
-
-  await touchStock(session!.storeId);
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/stock");
 }
 
 export async function updateStockQtyAction(formData: FormData) {
-  const session = await getSession();
-  if (!session) redirect("/login");
+  const session = await requireStoreOwner();
 
   const id = String(formData.get("id") || "");
   const quantity = parseQty(formData.get("quantity"));
@@ -439,8 +465,7 @@ export async function updateStockQtyAction(formData: FormData) {
 }
 
 export async function removeStockItemAction(formData: FormData) {
-  const session = await getSession();
-  if (!session) redirect("/login");
+  const session = await requireStoreOwner();
 
   const id = String(formData.get("id") || "");
   await prisma.stockItem.deleteMany({ where: { id, storeId: session!.storeId } });
@@ -451,8 +476,7 @@ export async function removeStockItemAction(formData: FormData) {
 }
 
 export async function importStockFileAction(formData: FormData) {
-  const session = await getSession();
-  if (!session) redirect("/login");
+  const session = await requireStoreOwner();
 
   const file = formData.get("file") as File | null;
   if (!file || file.size === 0) {
@@ -463,13 +487,16 @@ export async function importStockFileAction(formData: FormData) {
   }
 
   const name = file!.name || "upload.csv";
-  let parsed: Awaited<ReturnType<typeof parseTable>>;
+  let parsed: Awaited<ReturnType<typeof parseTable>> | null = null;
+  let errorCode: string | null = null;
   try {
     parsed = await parseTable(name, await file!.arrayBuffer());
   } catch (e) {
-    if (e instanceof UnsupportedFileError) redirect(`/dashboard/stock?error=${e.code}`);
-    throw e;
+    // Any unreadable file (corrupt, password-protected, HTML renamed to .xlsx…)
+    // gets a friendly message instead of a server error.
+    errorCode = e instanceof UnsupportedFileError ? e.code : "corrupt";
   }
+  if (!parsed) redirect(`/dashboard/stock?error=${errorCode ?? "corrupt"}`);
   const { headers: cols, rows, totalRows } = parsed;
 
   if (cols.length === 0 || rows.length === 0) {
@@ -483,6 +510,18 @@ export async function importStockFileAction(formData: FormData) {
 
   const source = detectSource(cols);
   const mapping = autoMap(cols);
+
+  // Abandoned previews (owner navigated away without importing or cancelling)
+  // would otherwise sit in the database forever: replace this store's previous
+  // pending job and purge anyone's jobs older than 24 hours.
+  await prisma.importJob.deleteMany({
+    where: {
+      OR: [
+        { storeId: session!.storeId },
+        { createdAt: { lt: new Date(Date.now() - 24 * 60 * 60 * 1000) } },
+      ],
+    },
+  });
 
   const job = await prisma.importJob.create({
     data: {
@@ -498,8 +537,7 @@ export async function importStockFileAction(formData: FormData) {
 }
 
 export async function confirmImportAction(formData: FormData) {
-  const session = await getSession();
-  if (!session) redirect("/login");
+  const session = await requireStoreOwner();
 
   const jobId = String(formData.get("jobId") || "");
   // Default to the non-destructive mode if somehow absent (the UI always sends it).
@@ -579,6 +617,7 @@ export async function confirmImportAction(formData: FormData) {
         where: { id: session!.storeId },
         data: { stockUpdatedAt: new Date() },
       }),
+      prisma.stockUpload.create({ data: { storeId: session!.storeId, itemCount: items.length } }),
     );
 
     await prisma.$transaction(ops);
@@ -592,6 +631,7 @@ export async function confirmImportAction(formData: FormData) {
         where: { id: session!.storeId },
         data: { stockUpdatedAt: new Date() },
       }),
+      prisma.stockUpload.create({ data: { storeId: session!.storeId, itemCount: items.length } }),
     ]);
   }
 
@@ -603,8 +643,7 @@ export async function confirmImportAction(formData: FormData) {
 }
 
 export async function cancelImportAction(formData: FormData) {
-  const session = await getSession();
-  if (!session) redirect("/login");
+  const session = await requireStoreOwner();
 
   const jobId = String(formData.get("jobId") || "");
   await prisma.importJob.deleteMany({ where: { id: jobId, storeId: session!.storeId } });
@@ -612,10 +651,13 @@ export async function cancelImportAction(formData: FormData) {
 }
 
 export async function confirmStockAction() {
-  const session = await getSession();
-  if (!session) redirect("/login");
+  const session = await requireStoreOwner();
 
-  await touchStock(session!.storeId);
+  const itemCount = await prisma.stockItem.count({ where: { storeId: session!.storeId } });
+  await prisma.$transaction([
+    prisma.store.update({ where: { id: session!.storeId }, data: { stockUpdatedAt: new Date() } }),
+    prisma.stockUpload.create({ data: { storeId: session!.storeId, itemCount } }),
+  ]);
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/stock");
   redirect("/dashboard/stock?confirmed=1");
@@ -659,21 +701,44 @@ async function readProductImageFields(
   return fields;
 }
 
-/** Save under the store's existing spelling of a category ("joint pain" → "Joint Pain"). */
-async function storeCategory(storeId: string, input: string, excludeId?: string): Promise<string> {
+/**
+ * Save under the store's existing spelling of a category ("joint pain" →
+ * "Joint Pain"). When editing, if the product keeps its category but the owner
+ * re-spells it ("joint pain" → "Joint Pain"), the new spelling wins and is
+ * applied to every product in that category — otherwise a second product still
+ * using the old spelling would silently revert the fix.
+ */
+async function storeCategory(storeId: string, input: string, editingId?: string): Promise<string> {
   if (!input.trim()) return "";
   const rows = await prisma.product.findMany({
-    // When editing, ignore the product itself so its own spelling can be fixed.
-    where: { storeId, ...(excludeId ? { id: { not: excludeId } } : {}) },
+    where: { storeId },
     distinct: ["category"],
     select: { category: true },
   });
-  return matchCategory(input, rows.map((r) => r.category));
+  const existing = rows.map((r) => r.category);
+
+  if (editingId) {
+    const current = await prisma.product.findFirst({
+      where: { id: editingId, storeId },
+      select: { category: true },
+    });
+    if (current && nameKey(current.category) === nameKey(input)) {
+      const spelling = cleanName(input);
+      const sameGroup = existing.filter((c) => nameKey(c) === nameKey(input) && c !== spelling);
+      if (sameGroup.length) {
+        await prisma.product.updateMany({
+          where: { storeId, category: { in: sameGroup } },
+          data: { category: spelling },
+        });
+      }
+      return spelling;
+    }
+  }
+  return matchCategory(input, existing);
 }
 
 export async function addProductAction(formData: FormData) {
-  const session = await getSession();
-  if (!session) redirect("/login");
+  const session = await requireStoreOwner();
 
   const name = String(formData.get("name") || "").trim();
   const category = await storeCategory(session!.storeId, String(formData.get("category") || ""));
@@ -705,8 +770,7 @@ export async function addProductAction(formData: FormData) {
 }
 
 export async function updateProductAction(formData: FormData) {
-  const session = await getSession();
-  if (!session) redirect("/login");
+  const session = await requireStoreOwner();
 
   const id = String(formData.get("id") || "");
   const name = String(formData.get("name") || "").trim();
@@ -745,8 +809,7 @@ export async function updateProductAction(formData: FormData) {
 }
 
 export async function removeProductAction(formData: FormData) {
-  const session = await getSession();
-  if (!session) redirect("/login");
+  const session = await requireStoreOwner();
 
   const id = String(formData.get("id") || "");
   await prisma.product.deleteMany({ where: { id, storeId: session!.storeId } });
@@ -809,9 +872,9 @@ export async function adminUpdateStoreAction(formData: FormData) {
     shopFields.shopImageData = bytes;
     shopFields.shopImageMime = shopFile.type;
   }
-  // Only overwrite the stored URL when removing or when a URL was provided, so a
-  // plain publish/fee save doesn't wipe an existing URL.
-  if (removeShopImage || shopImageUrlInput !== null) {
+  // The form always sends the (prefilled) URL field, so an emptied field means
+  // "clear the link". Only leave it alone if the field wasn't submitted at all.
+  if (removeShopImage || formData.has("shopImageUrl")) {
     shopFields.shopImageUrl = removeShopImage ? null : shopImageUrlInput;
   }
   // A changed link replaces an earlier upload (uploads outrank links).

@@ -33,3 +33,11 @@ test("custom web address", () => {
   assert.equal(normalizeCustomSlug("ab"), null);
   assert.equal(normalizeCustomSlug("   "), null);
 });
+
+test("reserved subdomain labels are rejected or suffixed", () => {
+  for (const r of ["admin", "www", "api", "app", "mail", "cpanel", "webmail"]) {
+    assert.equal(normalizeCustomSlug(r), null);
+  }
+  assert.equal(slugify("App"), "app-store");
+  assert.equal(slugify("Admin"), "admin-store");
+});

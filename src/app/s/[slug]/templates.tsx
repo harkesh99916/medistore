@@ -5,6 +5,7 @@ import { ProductCatalog } from "./ProductCatalog";
 import { ProductCatalogView } from "./ProductCatalogView";
 import type { CatalogProduct, CatalogTheme } from "./ProductCard";
 import { Icon, type IconName } from "./icons";
+import { telHrefFromPhone } from "@/lib/whatsapp";
 import { publicBaseUrl } from "@/lib/baseUrl";
 
 export type { StockRow } from "./StockTable";
@@ -111,7 +112,7 @@ function HeroBg({ src, tone, centered = false }: { src?: string | null; tone: "l
 }
 
 const kind = (isHospital: boolean) => (isHospital ? "Hospital Pharmacy" : "Retail Pharmacy");
-const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, "")}`;
+const telHref = (phone: string) => telHrefFromPhone(phone);
 
 const freshBadge = (fresh: boolean) =>
   `inline-block rounded-full px-3 py-1 text-xs font-semibold ${fresh ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`;

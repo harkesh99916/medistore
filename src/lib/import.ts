@@ -66,11 +66,47 @@ function cellToString(value: unknown): string {
   return String(value).trim();
 }
 
+function extractTable(rawTable: string[][]): ParsedTable {
+  const headerIdx = findHeaderRowIndex(rawTable);
+  const headers = (rawTable[headerIdx] ?? []).map((h) => String(h).trim());
+  const dataRows = rawTable.slice(headerIdx + 1);
+  const rows = dataRows.slice(0, MAX_IMPORT_ROWS).map((r) => r.map((c) => String(c).trim()));
+  return { headers, rows, totalRows: dataRows.length };
+}
+
+/**
+ * Tally, Marg and Vyapar stock exports often start with 1–5 banner rows (store
+ * name, address, report title, date range) above the actual column header row.
+ * If row 0 doesn't map a medicine-name column, scan the top rows for the real
+ * table header before giving up and falling back to row 0.
+ */
+function findHeaderRowIndex(table: string[][]): number {
+  if (table.length <= 1) return 0;
+  if (autoMap(table[0]).name !== -1) return 0;
+
+  const limit = Math.min(15, table.length - 1);
+  for (let i = 1; i <= limit; i++) {
+    const row = table[i];
+    const nonEmpty = row.filter((c) => String(c).trim().length > 0).length;
+    if (nonEmpty < 2) continue;
+    const mapped = autoMap(row);
+    const mappedCount = Object.values(mapped).filter((idx) => idx >= 0).length;
+    if (mapped.name !== -1 && (mappedCount >= 2 || detectSource(row) !== "Generic")) {
+      return i;
+    }
+  }
+  return 0;
+}
+
 async function parseXlsx(data: ArrayBuffer): Promise<ParsedTable> {
   const wb = new ExcelJS.Workbook();
-  // Cast around conflicting Buffer generic definitions (@types/node vs exceljs).
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  await wb.xlsx.load(Buffer.from(new Uint8Array(data)) as any);
+  try {
+    // Cast around conflicting Buffer generic definitions (@types/node vs exceljs).
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await wb.xlsx.load(Buffer.from(new Uint8Array(data)) as any);
+  } catch {
+    throw new UnsupportedFileError("corrupt");
+  }
   const ws = wb.worksheets[0];
   if (!ws) return { headers: [], rows: [], totalRows: 0 };
 
@@ -82,9 +118,7 @@ async function parseXlsx(data: ArrayBuffer): Promise<ParsedTable> {
     if (vals.some((v) => v.length > 0)) table.push(vals);
   });
 
-  const headers = table[0] ?? [];
-  const rows = table.slice(1, 1 + MAX_IMPORT_ROWS);
-  return { headers, rows, totalRows: Math.max(0, table.length - 1) };
+  return extractTable(table);
 }
 
 /**
@@ -103,7 +137,7 @@ export function decodeCsvText(data: ArrayBuffer): string {
 
 /** Thrown for formats we can't read, with a message the owner can act on. */
 export class UnsupportedFileError extends Error {
-  constructor(public readonly code: "xls") {
+  constructor(public readonly code: "xls" | "corrupt") {
     super(code);
   }
 }
@@ -119,9 +153,7 @@ function parseCsv(data: ArrayBuffer): ParsedTable {
   const text = decodeCsvText(data);
   const { data: rowsRaw } = Papa.parse<string[]>(text, { skipEmptyLines: true });
   const table = rowsRaw.filter((r) => Array.isArray(r) && r.some((c) => String(c).trim().length > 0));
-  const headers = (table[0] ?? []).map((h) => String(h).trim());
-  const rows = table.slice(1, 1 + MAX_IMPORT_ROWS).map((r) => r.map((c) => String(c).trim()));
-  return { headers, rows, totalRows: Math.max(0, table.length - 1) };
+  return extractTable(table);
 }
 
 export async function parseTable(filename: string, data: ArrayBuffer): Promise<ParsedTable> {
@@ -174,20 +206,39 @@ export function autoMap(headers: string[]): Mapping {
   return mapping;
 }
 
-function toNumber(v: string): number | null {
-  const n = parseFloat(v.replace(/[^0-9.]/g, ""));
-  return Number.isNaN(n) ? null : n;
+const MAX_VARCHAR = 191;
+
+function isNegativeValue(v: string): boolean {
+  return /^\s*(-|\(|−)/.test(v) || /-\s*$/.test(v);
 }
 
-function toInt(v: string): number | null {
-  // Parse as a number first (keeping the decimal point) then round, so a value
-  // like "12.5" becomes 13 — not 125 from stripping the dot.
-  const n = parseFloat(v.replace(/[^0-9.]/g, ""));
-  if (Number.isNaN(n)) return null;
+/**
+ * Extract the first numeric token from a cell or form field.
+ *
+ * Strips abbreviation dots after letters ("Rs. 31.50", "Rs.31.50", "M.R.P. 120")
+ * so the dot in "Rs." isn't mistaken for a decimal point (which turned "Rs. 31.50"
+ * into ".31.50" → 0.31), and stops after the first number so unit suffixes like
+ * "15 Strip(10s)" don't concatenate into 1510.
+ */
+function extractFirstNumber(v: string): number | null {
+  const cleaned = v.replace(/(?<=[a-zA-Z])\./g, " ").replace(/,/g, "");
+  const m = cleaned.match(/\d+(?:\.\d+)?|\.\d+/);
+  if (!m) return null;
+  const n = parseFloat(m[0]);
+  return Number.isFinite(n) ? n : null;
+}
+
+export function toNumber(v: string): number | null {
+  if (isNegativeValue(v)) return null;
+  return extractFirstNumber(v);
+}
+
+export function toInt(v: string): number | null {
+  const n = extractFirstNumber(v);
+  if (n === null) return null;
   // Tally/Marg show oversold stock as "-5" or "(5)". Stripping the sign would
   // publish 5 units the store doesn't have — treat it as out of stock instead.
-  const negative = /^\s*(-|\(|−)/.test(v) || /-\s*$/.test(v);
-  return negative ? 0 : Math.round(n);
+  return isNegativeValue(v) ? 0 : Math.round(n);
 }
 
 export type ImportedItem = {
@@ -222,18 +273,20 @@ export function rowToItem(row: string[], mapping: Mapping): ImportedItem | null 
     return i != null && i >= 0 && i < row.length ? (row[i] ?? "").trim() : "";
   };
 
-  const name = cleanName(get("name"));
+  const name = cleanName(get("name")).slice(0, MAX_VARCHAR);
   if (!name) return null;
+
+  const capOpt = (s: string): string | null => (s ? s.slice(0, MAX_VARCHAR) : null);
 
   return {
     name,
-    manufacturer: get("manufacturer") || null,
-    brand: get("brand") || null,
-    generic: get("generic") || null,
+    manufacturer: capOpt(get("manufacturer")),
+    brand: capOpt(get("brand")),
+    generic: capOpt(get("generic")),
     mrp: toNumber(get("mrp")),
     ptr: toNumber(get("ptr")),
     ptc: toNumber(get("ptc")),
-    unit: get("unit") || null,
+    unit: capOpt(get("unit")),
     quantity: toInt(get("quantity")),
   };
 }

@@ -6,6 +6,8 @@ import {
   autoMap,
   rowToItem,
   mapRows,
+  toNumber,
+  toInt,
   MAX_IMPORT_ROWS,
   UnsupportedFileError,
   type Mapping,
@@ -285,4 +287,53 @@ test("medicine names match ignoring capitals and extra spaces", () => {
   assert.equal(nameKey(" dolo 650 "), "dolo 650");
   assert.notEqual(nameKey("Dolo 650"), nameKey("Dolo 500"));
   assert.equal(cleanName("  Dolo\t 650 "), "Dolo 650");
+});
+
+describe("regression: prices, units, banner rows, corrupt xlsx, varchar cap", () => {
+  test("toNumber handles abbreviation dots, negatives and overflow", () => {
+    assert.equal(toNumber("Rs. 31.50"), 31.5);
+    assert.equal(toNumber("Rs.31.50"), 31.5);
+    assert.equal(toNumber("M.R.P. 120.00"), 120);
+    assert.equal(toNumber("-31.50"), null);
+    assert.equal(toNumber("9".repeat(400)), null);
+  });
+
+  test("toInt handles pack suffixes, decimals and negatives", () => {
+    assert.equal(toInt("15 Strip(10s)"), 15);
+    assert.equal(toInt("12.5"), 13);
+    assert.equal(toInt("-5"), 0);
+  });
+
+  test("rowToItem caps string fields at 191 chars (VARCHAR(191))", () => {
+    const long = "x".repeat(250);
+    const item = rowToItem([long, long, long], { name: 0, generic: 1, manufacturer: 2 });
+    assert.equal(item?.name.length, 191);
+    assert.equal(item?.generic?.length, 191);
+    assert.equal(item?.manufacturer?.length, 191);
+  });
+
+  test("parseTable skips Tally/Marg banner rows above header", async () => {
+    const csv = [
+      "Sunrise Medical Store",
+      "Lucknow, UP",
+      "Stock Summary Report",
+      "Particulars,Closing Qty,Closing Rate",
+      "Dolo 650,240,Rs. 31.50",
+    ].join("\n");
+    const t = await parseTable("tally.csv", buf(csv));
+    assert.deepEqual(t.headers, ["Particulars", "Closing Qty", "Closing Rate"]);
+    assert.equal(t.rows.length, 1);
+    const items = mapRows(t.rows, autoMap(t.headers));
+    assert.equal(items[0].name, "Dolo 650");
+    assert.equal(items[0].quantity, 240);
+    assert.equal(items[0].mrp, 31.5);
+  });
+
+  test("parseTable rejects corrupt .xlsx with UnsupportedFileError('corrupt')", async () => {
+    const junk = new TextEncoder().encode("<html>not an excel file</html>").buffer as ArrayBuffer;
+    await assert.rejects(
+      parseTable("bad.xlsx", junk),
+      (e: Error) => e instanceof UnsupportedFileError && e.code === "corrupt",
+    );
+  });
 });

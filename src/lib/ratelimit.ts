@@ -40,18 +40,48 @@ export function rateLimit(key: string, limit: number, windowMs: number): boolean
   return true;
 }
 
+/** True if `key` has already reached `limit` hits in its current window (does not count a hit). */
+export function isRateLimited(key: string, limit: number): boolean {
+  const now = Date.now();
+  sweep(now);
+  const entry = buckets.get(key);
+  if (!entry || now > entry.resetAt) return false;
+  return entry.count >= limit;
+}
+
+/** Count one hit (e.g. a failed login) against `key`. */
+export function recordHit(key: string, windowMs: number): void {
+  const now = Date.now();
+  const entry = buckets.get(key);
+  if (!entry || now > entry.resetAt) {
+    buckets.set(key, { count: 1, resetAt: now + windowMs });
+  } else {
+    entry.count += 1;
+  }
+}
+
+/** Clear a rate-limit bucket (e.g. after a successful login from this IP). */
+export function resetRateLimit(key: string): void {
+  buckets.delete(key);
+}
+
 /**
- * Best-effort client IP from X-Forwarded-For.
+ * Best-effort client IP from proxy headers.
  *
- * The LEFTMOST entry is whatever the client chose to send, so keying a rate
- * limit on it lets an attacker rotate a fake header and never get throttled.
- * The RIGHTMOST entry is the one added by our own reverse proxy (LiteSpeed on
- * Hostinger) — the address that actually connected — so use that.
+ * The LEFTMOST X-Forwarded-For entry is whatever the client chose to send, so
+ * keying a rate limit on it lets an attacker rotate a fake header and never get
+ * throttled. The RIGHTMOST entry is the one added by our own reverse proxy
+ * (LiteSpeed on Hostinger) — the address that actually connected. Falls back to
+ * x-real-ip / cf-connecting-ip when X-Forwarded-For is absent.
  */
-export function clientIpFrom(xForwardedFor: string | null | undefined): string {
+export function clientIpFrom(
+  xForwardedFor: string | null | undefined,
+  fallbackIp?: string | null,
+): string {
   const parts = (xForwardedFor ?? "")
     .split(",")
     .map((p) => p.trim())
     .filter(Boolean);
-  return parts[parts.length - 1] || "unknown";
+  const fallback = (fallbackIp ?? "").trim();
+  return parts[parts.length - 1] || fallback || "unknown";
 }

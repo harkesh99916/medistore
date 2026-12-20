@@ -8,6 +8,17 @@
 
 export const MAX_SLUG_LENGTH = 60;
 
+/** Subdomain labels reserved by infrastructure / middleware — never valid store slugs. */
+export const RESERVED_SLUGS = new Set([
+  "www",
+  "admin",
+  "api",
+  "app",
+  "mail",
+  "cpanel",
+  "webmail",
+]);
+
 const VOWELS: Record<string, string> = {
   "अ": "a", "आ": "a", "इ": "i", "ई": "i", "उ": "u", "ऊ": "u", "ऋ": "ri",
   "ए": "e", "ऐ": "ai", "ओ": "o", "औ": "au", "ऑ": "o", "ॲ": "e",
@@ -88,17 +99,19 @@ function clean(s: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
-/** Web address from a store name (Hindi or English). Never empty. */
+/** Web address from a store name (Hindi or English). Never empty or reserved. */
 export function slugify(name: string): string {
-  return clean(name) || "store";
+  const s = clean(name) || "store";
+  return RESERVED_SLUGS.has(s) ? `${s}-store` : s;
 }
 
 /**
  * Normalise an address the admin typed ("Shiv Medical" or a pasted
- * "/s/shiv-medical"). Returns null if nothing usable remains.
+ * "/s/shiv-medical"). Returns null if nothing usable remains or if reserved.
  */
 export function normalizeCustomSlug(input: string): string | null {
   const last = input.trim().replace(/\/+$/, "").split("/").pop() ?? "";
   const s = clean(last);
-  return s.length >= 3 ? s : null;
+  if (s.length < 3 || RESERVED_SLUGS.has(s)) return null;
+  return s;
 }

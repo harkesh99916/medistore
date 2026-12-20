@@ -10,11 +10,17 @@ const ERRORS: Record<string, string> = {
   missing: "Please fill in all fields.",
   weak: "Password must be at least 6 characters.",
   exists: "That email is already registered.",
-  badslug: "Web address must have at least 3 letters or numbers.",
+  badphone: "Enter a valid WhatsApp mobile number (e.g. +91 98765 43210), or leave it blank.",
+  badslug: "Web address must have at least 3 letters or numbers and cannot be a reserved word (www, admin, api, app, mail, cpanel, webmail).",
   slugtaken: "That web address is already used by another store — pick another.",
 };
 
 export function NewStoreForm() {
+  const [formKey, setFormKey] = useState(0);
+  return <NewStoreFormInner key={formKey} onReset={() => setFormKey((k) => k + 1)} />;
+}
+
+function NewStoreFormInner({ onReset }: { onReset: () => void }) {
   const [state, action, pending] = useActionState<NewStoreState, FormData>(
     adminCreateStoreAction,
     null,
@@ -87,9 +93,9 @@ export function NewStoreForm() {
           <Link href={`/admin/stores/${state.storeId}`} className="font-semibold text-emerald-700 hover:underline">
             Manage this store →
           </Link>
-          <Link href="/admin/stores/new" className="text-slate-500 hover:underline">
+          <button type="button" onClick={onReset} className="text-slate-500 hover:underline">
             Create another
-          </Link>
+          </button>
         </div>
       </div>
     );
@@ -146,7 +152,7 @@ export function NewStoreForm() {
           value={ownerWhatsapp}
           onChange={setOwnerWhatsapp}
         />
-        <Field label="Monthly fee (₹)" name="monthlyFee" type="number" defaultValue="500" />
+        <Field label="Monthly fee (₹)" name="monthlyFee" type="number" min="0" defaultValue="500" />
         <button
           disabled={pending}
           className="w-full rounded-lg bg-emerald-600 px-4 py-3 font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
@@ -165,6 +171,7 @@ function Field({
   required,
   hint,
   defaultValue,
+  min,
   value,
   onChange,
 }: {
@@ -174,6 +181,7 @@ function Field({
   required?: boolean;
   hint?: string;
   defaultValue?: string;
+  min?: string;
   value?: string;
   onChange?: (v: string) => void;
 }) {
@@ -185,6 +193,7 @@ function Field({
         name={name}
         type={type}
         required={required}
+        min={min}
         defaultValue={controlled ? undefined : defaultValue}
         value={controlled ? value : undefined}
         onChange={controlled ? (e) => onChange!(e.target.value) : undefined}

@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { RESERVED_SLUGS } from "@/lib/slug";
 
 /**
  * Host-based routing for per-store subdomains.
@@ -19,9 +20,6 @@ import { NextResponse, type NextRequest } from "next/server";
 // The production apex this app is deployed under. Override per environment if needed.
 const APEX = (process.env.NEXT_PUBLIC_APEX_HOST ?? "medicare.voraus.in").toLowerCase();
 
-// Subdomain labels that must never be treated as a store slug.
-const RESERVED = new Set(["www", "admin", "api", "app", "mail", "cpanel", "webmail"]);
-
 // Subdomain path → suffix under /s/<label>. Keep in sync with config.matcher.
 const STORE_PATHS: Record<string, string> = { "/": "", "/standee": "/standee" };
 
@@ -34,7 +32,7 @@ export function middleware(req: NextRequest) {
   const label = host.slice(0, host.length - APEX.length - 1);
 
   // Skip the apex itself (empty label), multi-level hosts, and reserved names.
-  if (!label || label.includes(".") || RESERVED.has(label)) {
+  if (!label || label.includes(".") || RESERVED_SLUGS.has(label)) {
     return NextResponse.next();
   }
 

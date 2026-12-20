@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkExternalImageUrl, hasPharmacistPhoto, pharmacistPhotoSrc } from "./photo";
+import { checkExternalImageUrl, hasPharmacistPhoto, pharmacistPhotoSrc, usableImageUrl } from "./photo";
 
 test("only full https image links are accepted", () => {
   assert.deepEqual(checkExternalImageUrl(""), { ok: true, url: null });
@@ -17,4 +17,10 @@ test("a broken stored link doesn't count as a pharmacist photo", () => {
   assert.equal(pharmacistPhotoSrc("s", { photoMime: null, photoUrl: "www.x.com/a.jpg" }), null);
   assert.equal(hasPharmacistPhoto({ photoMime: null, photoUrl: "https://cdn.example.com/a.jpg" }), true);
   assert.equal(hasPharmacistPhoto({ photoMime: "image/jpeg", photoUrl: null }), true);
+});
+
+test("usableImageUrl filters non-https and share-page URLs", () => {
+  assert.equal(usableImageUrl("http://x.com/a.jpg"), null);
+  assert.equal(usableImageUrl("https://drive.google.com/file/d/abc/view"), null);
+  assert.equal(usableImageUrl("https://cdn.example.com/a.jpg"), "https://cdn.example.com/a.jpg");
 });

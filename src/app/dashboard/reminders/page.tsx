@@ -1,8 +1,8 @@
 import { redirect } from "next/navigation";
-import { getSession } from "@/lib/auth";
+import { requireStoreOwner } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { updateReminderSettingsAction, sendTestReminderAction } from "@/app/actions";
-import { whatsappConfigured } from "@/lib/whatsapp";
+import { whatsappConfigured, whatsappDigits } from "@/lib/whatsapp";
 import { stockIsFresh, daysSince, formatDateTimeIST } from "@/lib/compliance";
 
 export const dynamic = "force-dynamic";
@@ -27,11 +27,10 @@ const TEST_MSG: Record<string, { cls: string; text: string }> = {
 export default async function RemindersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ saved?: string; tested?: string }>;
+  searchParams: Promise<{ saved?: string; tested?: string; error?: string }>;
 }) {
-  const session = await getSession();
-  if (!session) redirect("/login");
-  const { saved, tested } = await searchParams;
+  const session = await requireStoreOwner();
+  const { saved, tested, error } = await searchParams;
 
   const store = await prisma.store.findUnique({
     where: { id: session.storeId },
@@ -55,6 +54,11 @@ export default async function RemindersPage({
       {saved && (
         <p className="rounded-lg bg-emerald-50 px-4 py-2 text-sm text-emerald-700">Settings saved.</p>
       )}
+      {error === "badnumber" && (
+        <p className="rounded-lg bg-red-50 px-4 py-2 text-sm text-red-700">
+          Please enter a valid WhatsApp mobile number (e.g. +91 98765 43210), or leave the field empty to clear it.
+        </p>
+      )}
       {tested && TEST_MSG[tested] && (
         <p className={`rounded-lg px-4 py-2 text-sm ${TEST_MSG[tested].cls}`}>{TEST_MSG[tested].text}</p>
       )}
@@ -71,8 +75,8 @@ export default async function RemindersPage({
         <Stat label="Stock status" value={fresh ? "Fresh" : "Stale"} ok={fresh} />
         <Stat
           label="WhatsApp number"
-          value={store.whatsappNumber ? "Set" : "Missing"}
-          ok={!!store.whatsappNumber}
+          value={whatsappDigits(store.whatsappNumber) ? "Set" : "Missing"}
+          ok={!!whatsappDigits(store.whatsappNumber)}
         />
         <Stat
           label="Last reminder"

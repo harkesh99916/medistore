@@ -22,8 +22,14 @@ test("every admin page calls requireAdmin() itself", () => {
   }
 });
 
-test("every dashboard and account page checks the session itself", () => {
-  for (const p of [...pages(join(root, "dashboard")), ...pages(join(root, "account"))]) {
-    assert.match(readFileSync(p, "utf8"), /await getSession\(\)|await requireAdmin\(\)/, p);
+test("every dashboard page calls requireStoreOwner() itself", () => {
+  for (const p of pages(join(root, "dashboard"))) {
+    assert.match(readFileSync(p, "utf8"), /await requireStoreOwner\(\)/, p);
+  }
+});
+
+test("every account page checks the session itself", () => {
+  for (const p of pages(join(root, "account"))) {
+    assert.match(readFileSync(p, "utf8"), /await getSession\(\)|await requireAdmin\(\)|await requireStoreOwner\(\)/, p);
   }
 });
