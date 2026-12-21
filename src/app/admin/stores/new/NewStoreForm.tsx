@@ -38,12 +38,12 @@ function NewStoreFormInner({ onReset }: { onReset: () => void }) {
     const loginUrl = `${origin}/login`;
     const pageUrl = `${origin}/s/${state.slug}`;
     const message =
-      `Welcome to MediStore Compliance! 🎉\n\n` +
+      `Welcome to MediStore Compliance!\n\n` +
       `Your FSDA-compliant pharmacy website is ready.\n\n` +
-      `🔑 Login: ${loginUrl}\n` +
+      `Login: ${loginUrl}\n` +
       `Email: ${email}\n` +
       `Password: ${password}\n\n` +
-      `🌐 Your public page: ${pageUrl}\n\n` +
+      `Your public page: ${pageUrl}\n\n` +
       `Please log in and change your password, then add your licence, pharmacist and stock details. ` +
       `Reach out if you need any help!`;
     const waDigits = whatsappDigits(ownerWhatsapp);

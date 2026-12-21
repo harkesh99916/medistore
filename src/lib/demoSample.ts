@@ -21,7 +21,7 @@ export const DEMO_TEMPLATE_DATA: TemplateData = {
   fresh: true,
   compliant: true,
   stockLabel: "Last updated today",
-  whatsappDigits: null,
+  whatsappDigits: "919876543210",
   stockItems: [
     { id: "d1", name: "Paracetamol 650mg Tablet", brand: "Dolo 650", manufacturer: "Micro Labs", generic: "Paracetamol", mrp: 31.5, ptr: null, ptc: null, quantity: 240 },
     { id: "d2", name: "Amoxicillin 500mg Capsule", brand: "Mox 500", manufacturer: "Cipla", generic: "Amoxicillin", mrp: 85.0, ptr: null, ptc: null, quantity: 120 },

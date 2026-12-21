@@ -81,7 +81,7 @@ export default async function StandeePage({
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={qr} alt={`QR code to ${publicUrl}`} className="mx-auto mt-6 h-64 w-64" />
 
-        <p className="mt-6 break-all rounded-lg bg-slate-100 px-4 py-2 text-sm font-medium">
+        <p className="mt-6 break-words rounded-lg bg-slate-100 px-4 py-2 text-sm font-medium">
           {publicUrl}
         </p>
         <p className="mt-4 text-xs text-slate-400">

@@ -113,6 +113,10 @@ function HeroBg({ src, tone, centered = false }: { src?: string | null; tone: "l
 
 const kind = (isHospital: boolean) => (isHospital ? "Hospital Pharmacy" : "Retail Pharmacy");
 const telHref = (phone: string) => telHrefFromPhone(phone);
+const hasLicence = (d: TemplateData) => d.licenceNumbers.trim().length > 0;
+const hasPharmacist = (d: TemplateData) => d.pharmacistName.trim().length > 0;
+const stockStatusWord = (d: TemplateData, freshWord: string, listedWord: string, emptyWord = "Not added") =>
+  d.fresh ? freshWord : d.stockItems.length > 0 ? listedWord : emptyWord;
 
 const freshBadge = (fresh: boolean) =>
   `inline-block rounded-full px-3 py-1 text-xs font-semibold ${fresh ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`;
@@ -164,9 +168,11 @@ const pharmacistRows = (d: TemplateData): [string, string][] => [
 type NavTheme = { bar: string; mark: string; name: string; link: string; call: string };
 
 function StoreNav({ d, t }: { d: TemplateData; t: NavTheme }) {
+  // Only include "Stock" in the text links when the right-side CTA is "Call";
+  // without a phone number the CTA itself is already "Stock" (avoid duplicate).
   const links: [string, string][] = [
     ...(d.products.length ? ([["#shop", "Shop"]] as [string, string][]) : []),
-    ["#stock", "Stock"],
+    ...(d.phone ? ([["#stock", "Stock"]] as [string, string][]) : []),
     ["#licence", "Licence"],
     ["#visit", "Visit us"],
   ];
@@ -208,7 +214,7 @@ function StoreFooter({ d, t }: { d: TemplateData; t: FootTheme }) {
         <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
             <p className="text-lg font-bold">{d.name}</p>
-            <p className={`mt-1 max-w-md break-words text-sm ${t.muted}`}>{d.address}</p>
+            {d.address && <p className={`mt-1 max-w-md break-words text-sm ${t.muted}`}>{d.address}</p>}
             {d.phone && (
               <a href={telHref(d.phone)} className={`mt-2 inline-block text-sm font-semibold ${t.link}`}>
                 {d.phone}
@@ -268,8 +274,10 @@ function Classic(d: TemplateData) {
   const features: { icon: IconName; title: string; body: string }[] = [
     d.compliant
       ? { icon: "shield", title: "Licensed & FSDA-compliant", body: "Valid UP drug licence, published here for public verification." }
-      : { icon: "shield", title: "Licence on record", body: "Drug licence details are published below for public verification." },
-    { icon: "badge", title: "Registered pharmacist", body: d.pharmacistName ? `${d.pharmacistName} on duty for dispensing.` : "A registered pharmacist on duty." },
+      : hasLicence(d)
+        ? { icon: "shield", title: "Licence on record", body: "Drug licence details are published below for public verification." }
+        : { icon: "shield", title: "Drug licence", body: "Licence details will appear here once added." },
+    { icon: "badge", title: "Registered pharmacist", body: hasPharmacist(d) ? `${d.pharmacistName} on duty for dispensing.` : "Pharmacist details will appear here once added." },
     { icon: "pill", title: "Genuine medicines", body: "Stocked from trusted, well-known manufacturers." },
     { icon: "clipboard", title: "Transparent stock", body: `${d.stockItems.length} medicines listed with live pricing.` },
   ];
@@ -297,13 +305,14 @@ function Classic(d: TemplateData) {
             </span>
             <h1 className="mt-5 break-words text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl">{d.name}</h1>
             <p className="mt-4 max-w-xl text-base text-slate-600 sm:mt-5 sm:text-lg">
-              Your trusted neighbourhood pharmacy — genuine medicines, a registered
-              pharmacist on duty, and {d.compliant ? "a fully FSDA-compliant" : "a public"} stock register you can
+              Your trusted neighbourhood pharmacy — {hasPharmacist(d) ? "genuine medicines, a registered pharmacist on duty, and" : "genuine medicines and"} {d.compliant ? "a fully FSDA-compliant" : "a public"} stock register you can
               check any time.
             </p>
-            <p className="mt-4 flex items-start gap-2 text-slate-600 sm:mt-5">
-              <Icon name="pin" className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" /> <span className="min-w-0 break-words">{d.address}</span>
-            </p>
+            {d.address && (
+              <p className="mt-4 flex items-start gap-2 text-slate-600 sm:mt-5">
+                <Icon name="pin" className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" /> <span className="min-w-0 break-words">{d.address}</span>
+              </p>
+            )}
             <div className="mt-7 flex flex-wrap items-center gap-3 sm:mt-8">
               <a href="#stock" className="rounded-lg bg-emerald-600 px-5 py-3 font-semibold text-white hover:bg-emerald-700">Browse our stock</a>
               {d.phone && (
@@ -326,9 +335,9 @@ function Classic(d: TemplateData) {
               )}
               <div className="space-y-2.5 p-5 sm:p-6">
                 {([
-                  ["Drug licence", d.licenceNumbers || "On record"],
-                  ["Pharmacist", d.pharmacistName || "On record"],
-                  ["Stock updated", d.fresh ? "Recently" : "See register"],
+                  ["Drug licence", d.licenceNumbers || "Not added yet"],
+                  ["Pharmacist", d.pharmacistName || "Not added yet"],
+                  ["Stock updated", stockStatusWord(d, "Recently", "See register", "Not added yet")],
                 ] as [string, string][]).map(([k, v]) => (
                   <div key={k} className="flex items-start justify-between gap-4 rounded-lg bg-slate-50 px-3 py-2 text-sm">
                     <span className="shrink-0 text-slate-500">{k}</span>
@@ -437,9 +446,11 @@ function Classic(d: TemplateData) {
         <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-12 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div className="min-w-0">
             <h2 className="text-2xl font-bold">Visit us at the counter</h2>
-            <p className="mt-2 flex items-start gap-2 text-emerald-50">
-              <Icon name="pin" className="mt-0.5 h-5 w-5 shrink-0" /> <span className="min-w-0 break-words">{d.address}</span>
-            </p>
+            {d.address && (
+              <p className="mt-2 flex items-start gap-2 text-emerald-50">
+                <Icon name="pin" className="mt-0.5 h-5 w-5 shrink-0" /> <span className="min-w-0 break-words">{d.address}</span>
+              </p>
+            )}
             <p className="mt-1 text-sm text-emerald-100">Scan the QR standee at our billing counter to open this page.</p>
           </div>
           {d.phone && (
@@ -480,12 +491,12 @@ function Modern(d: TemplateData) {
       ? { icon: "shield", title: "FSDA-Compliant Pharmacy", text: "Licence and pharmacist details are publicly disclosed, as required by UP FSDA." }
       : { icon: "shield", title: "Public Disclosure", text: "Licence and pharmacist details are listed on this page." },
     { icon: "clock", title: d.fresh ? "Stock Updated Regularly" : "Live Stock Register", text: d.stockLabel },
-    { icon: "badge", title: "Registered Pharmacist", text: `${d.pharmacistName || "On record"}${d.pharmacistReg ? ` · Reg. ${d.pharmacistReg}` : ""}` },
+    { icon: "badge", title: "Registered Pharmacist", text: hasPharmacist(d) ? `${d.pharmacistName}${d.pharmacistReg ? ` · Reg. ${d.pharmacistReg}` : ""}` : "Details will appear here once added." },
     { icon: "qr", title: "Verify at the Counter", text: "A QR standee at the billing counter links straight to this page." },
   ];
   const services: { icon: IconName; title: string; body: string }[] = [
     { icon: "pill", title: "Prescription & OTC medicines", body: "A broad, regularly-refreshed range from trusted manufacturers — searchable below." },
-    { icon: "badge", title: "Pharmacist-led dispensing", body: d.pharmacistName ? `${d.pharmacistName} oversees safe, correct dispensing.` : "A registered pharmacist oversees dispensing." },
+    { icon: "badge", title: "Pharmacist-led dispensing", body: hasPharmacist(d) ? `${d.pharmacistName} oversees safe, correct dispensing.` : "Registered pharmacist details will appear below once added." },
     { icon: "shield", title: d.compliant ? "Compliant & transparent" : "Transparent", body: "Licence, pharmacist and live stock — all publicly verifiable on this page." },
   ];
   return (
@@ -525,8 +536,8 @@ function Modern(d: TemplateData) {
           </div>
           <div className="mt-8 flex flex-wrap gap-2 sm:mt-10 sm:gap-3">
             <StatChip icon="pill" value={`${d.stockItems.length}`} label="medicines" />
-            <StatChip icon="badge" value={d.pharmacistName || "On duty"} label="pharmacist" />
-            <StatChip icon="clock" value={d.fresh ? "Fresh" : "Live"} label="stock" />
+            <StatChip icon="badge" value={d.pharmacistName || "Pending"} label="pharmacist" />
+            <StatChip icon="clock" value={stockStatusWord(d, "Fresh", "Listed", "Pending")} label="stock" />
           </div>
         </div>
       </section>
@@ -615,7 +626,7 @@ function Modern(d: TemplateData) {
         <div className="flex flex-col gap-6 rounded-3xl bg-slate-900 p-7 text-white sm:flex-row sm:items-center sm:justify-between sm:p-10">
           <div className="min-w-0">
             <h2 className="text-2xl font-bold">Visit us at the counter</h2>
-            <p className="mt-2 break-words text-slate-300">{d.address}</p>
+            {d.address && <p className="mt-2 break-words text-slate-300">{d.address}</p>}
           </div>
           {d.phone && (
             <a href={telHref(d.phone)} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-emerald-500 px-6 py-3 font-semibold text-white hover:bg-emerald-400">
@@ -663,8 +674,12 @@ function Minimal(d: TemplateData) {
   const points: { title: string; body: string }[] = [
     d.compliant
       ? { title: "Licensed", body: "Valid UP FSDA drug licences, on public record." }
-      : { title: "On record", body: "Drug licence details are listed on this page." },
-    { title: "Pharmacist-led", body: `${d.pharmacistName || "A registered pharmacist"} oversees dispensing.` },
+      : hasLicence(d)
+        ? { title: "On record", body: "Drug licence details are listed on this page." }
+        : { title: "Public disclosure", body: "Drug licence details will be listed here once added." },
+    hasPharmacist(d)
+      ? { title: "Pharmacist-led", body: `${d.pharmacistName} oversees dispensing.` }
+      : { title: "Pharmacist", body: "Registered pharmacist details will be listed here once added." },
     { title: "Transparent", body: `${d.stockItems.length} medicines, openly listed with pricing.` },
   ];
   return (
@@ -766,7 +781,7 @@ function Minimal(d: TemplateData) {
       <section id="visit" className="scroll-mt-20 border-t border-slate-200">
         <div className="mx-auto max-w-3xl px-4 py-12 text-center sm:px-6">
           <p className="text-[11px] uppercase tracking-[0.3em] text-slate-400">Visit</p>
-          <p className="mt-3 break-words font-light text-slate-600">{d.address}</p>
+          {d.address && <p className="mt-3 break-words font-light text-slate-600">{d.address}</p>}
           {d.phone && <a href={telHref(d.phone)} className="mt-2 inline-block text-lg font-light text-slate-900">{d.phone}</a>}
         </div>
       </section>
@@ -815,7 +830,11 @@ function Bold(d: TemplateData) {
         <div className="relative mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24 lg:py-32">
           <span className="inline-block bg-emerald-400 px-3 py-1 text-xs font-black uppercase tracking-wider text-slate-900">{kind(d.isHospital)} · UP FSDA</span>
           <h1 className="mt-5 max-w-4xl break-words text-[2.6rem] font-black uppercase leading-[0.95] tracking-tight sm:mt-6 sm:text-7xl">{d.name}</h1>
-          <p className="mt-5 max-w-xl text-base text-slate-300 sm:mt-6 sm:text-lg">Your medicines, sorted. Genuine stock, a registered pharmacist, and nothing hidden.</p>
+          <p className="mt-5 max-w-xl text-base text-slate-300 sm:mt-6 sm:text-lg">
+            {hasPharmacist(d)
+              ? "Your medicines, sorted. Genuine stock, a registered pharmacist, and nothing hidden."
+              : "Public pharmacy information and live medicine stock register."}
+          </p>
           <div className="mt-7 flex flex-wrap gap-3 sm:mt-8">
             <a href="#stock" className="bg-emerald-400 px-6 py-3 text-sm font-black uppercase tracking-wide text-slate-900 hover:bg-emerald-300">Browse stock</a>
             {d.phone && (
@@ -829,8 +848,8 @@ function Bold(d: TemplateData) {
       <section className="bg-emerald-400 text-slate-900">
         <div className="mx-auto grid max-w-6xl grid-cols-3 divide-x divide-slate-900/15 px-2 py-8 text-center sm:px-6 sm:py-10">
           <BoldStat value={`${d.stockItems.length}`} label="Medicines in stock" />
-          <BoldStat value={d.compliant ? "100%" : "Open"} label={d.compliant ? "FSDA-compliant" : "Public disclosure"} />
-          <BoldStat value="On-site" label="Registered pharmacist" />
+          <BoldStat value={d.compliant ? "100%" : hasLicence(d) ? "Open" : "Draft"} label={d.compliant ? "FSDA-compliant" : "Public disclosure"} />
+          <BoldStat value={hasPharmacist(d) ? "On-site" : "Pending"} label="Registered pharmacist" />
         </div>
       </section>
 
@@ -897,7 +916,7 @@ function Bold(d: TemplateData) {
         <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-12 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-14">
           <div className="min-w-0">
             <h2 className="text-2xl font-black uppercase tracking-tight sm:text-3xl">Visit the counter</h2>
-            <p className="mt-2 break-words font-medium">{d.address}</p>
+            {d.address && <p className="mt-2 break-words font-medium">{d.address}</p>}
           </div>
           {d.phone && (
             <a href={telHref(d.phone)} className="shrink-0 bg-slate-900 px-6 py-3 text-center text-sm font-black uppercase tracking-wide text-white hover:bg-slate-800">Call {d.phone}</a>
@@ -939,9 +958,9 @@ function BoldCard({ title, rows, photo }: { title: string; rows: [string, string
 
 function Clinical(d: TemplateData) {
   const tiles: { icon: IconName; label: string; value: string }[] = [
-    { icon: "doc", label: "Drug licence", value: d.licenceNumbers || "On record" },
-    { icon: "badge", label: "Registered pharmacist", value: d.pharmacistName || "On record" },
-    { icon: "clock", label: "Stock register", value: d.fresh ? "Recently updated" : "See register" },
+    { icon: "doc", label: "Drug licence", value: d.licenceNumbers || "Not added yet" },
+    { icon: "badge", label: "Registered pharmacist", value: d.pharmacistName || "Not added yet" },
+    { icon: "clock", label: "Stock register", value: stockStatusWord(d, "Recently updated", "See register", "Not added yet") },
   ];
   return (
     <>
@@ -955,11 +974,13 @@ function Clinical(d: TemplateData) {
           ) : (
             <span className="shrink-0 font-semibold">{kind(d.isHospital)}</span>
           )}
-          <span className="hidden min-w-0 items-center gap-1.5 truncate sm:inline-flex">
-            <Icon name="pin" className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">{d.address}</span>
-          </span>
+          {d.address && (
+            <span className="hidden min-w-0 items-center gap-1.5 truncate sm:inline-flex">
+              <Icon name="pin" className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">{d.address}</span>
+            </span>
+          )}
           <span className="truncate text-sky-200">
-            Pharmacist on duty{d.pharmacistName ? `: ${d.pharmacistName}` : ""}
+            {hasPharmacist(d) ? `Pharmacist on duty: ${d.pharmacistName}` : "UP FSDA Public Disclosure"}
           </span>
         </div>
       </div>
@@ -1026,7 +1047,7 @@ function Clinical(d: TemplateData) {
                 )}
                 <div className="min-w-0">
                   <p className="text-xs font-semibold uppercase tracking-wide text-sky-600">Registered pharmacist</p>
-                  <p className="break-words font-semibold text-slate-800">{d.pharmacistName || "On record"}</p>
+                  <p className="break-words font-semibold text-slate-800">{d.pharmacistName || "Not added yet"}</p>
                   {d.pharmacistReg && <p className="break-words text-sm text-slate-500">Reg. {d.pharmacistReg}</p>}
                 </div>
               </div>
@@ -1040,9 +1061,11 @@ function Clinical(d: TemplateData) {
                   All FSDA requirements met
                 </div>
               )}
-              <div className="flex items-start gap-2 text-sm text-slate-600">
-                <Icon name="pin" className="mt-0.5 h-4 w-4 shrink-0 text-sky-600" /> <span className="min-w-0 break-words">{d.address}</span>
-              </div>
+              {d.address && (
+                <div className="flex items-start gap-2 text-sm text-slate-600">
+                  <Icon name="pin" className="mt-0.5 h-4 w-4 shrink-0 text-sky-600" /> <span className="min-w-0 break-words">{d.address}</span>
+                </div>
+              )}
             </div>
           </div>
         </aside>
@@ -1099,9 +1122,11 @@ function Clinical(d: TemplateData) {
         <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-12 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div className="min-w-0">
             <h2 className="text-2xl font-bold">Visit or call us</h2>
-            <p className="mt-2 flex items-start gap-2 text-sky-100">
-              <Icon name="pin" className="mt-0.5 h-5 w-5 shrink-0" /> <span className="min-w-0 break-words">{d.address}</span>
-            </p>
+            {d.address && (
+              <p className="mt-2 flex items-start gap-2 text-sky-100">
+                <Icon name="pin" className="mt-0.5 h-5 w-5 shrink-0" /> <span className="min-w-0 break-words">{d.address}</span>
+              </p>
+            )}
           </div>
           {d.phone && (
             <a href={telHref(d.phone)} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-md bg-white px-5 py-3 font-semibold text-sky-700 hover:bg-sky-50">
@@ -1127,8 +1152,10 @@ function Clinical(d: TemplateData) {
 function Warm(d: TemplateData) {
   const promises: { title: string; body: string }[] = [
     { title: "Everyday medicines", body: "Prescription and daily-need medicines, kept in genuine, fresh stock." },
-    { title: "A pharmacist who knows you", body: d.pharmacistName ? `${d.pharmacistName} is here to help and advise.` : "A registered pharmacist on hand to help and advise." },
-    { title: "Licensed & open", body: "Our UP FSDA licence and pharmacist details are on this page for anyone to see." },
+    { title: "A pharmacist who knows you", body: hasPharmacist(d) ? `${d.pharmacistName} is here to help and advise.` : "Registered pharmacist details will appear here once added." },
+    hasLicence(d)
+      ? { title: "Licensed & open", body: "Our UP FSDA licence and pharmacist details are on this page for anyone to see." }
+      : { title: "Open disclosure", body: "Licence and pharmacist details will be published below once added." },
   ];
   // Storefront photo only — the pharmacist's portrait is shown with their details.
   const archSrc = d.shopImageSrc;
@@ -1157,9 +1184,11 @@ function Warm(d: TemplateData) {
               Your friendly neighbourhood pharmacy — honest advice, genuine medicines,
               and a stock list you&apos;re always welcome to check.
             </p>
-            <p className="mt-4 flex items-start gap-2 text-amber-900/80 sm:mt-5">
-              <Icon name="pin" className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" /> <span className="min-w-0 break-words">{d.address}</span>
-            </p>
+            {d.address && (
+              <p className="mt-4 flex items-start gap-2 text-amber-900/80 sm:mt-5">
+                <Icon name="pin" className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" /> <span className="min-w-0 break-words">{d.address}</span>
+              </p>
+            )}
             <div className="mt-7 flex flex-wrap items-center gap-3 sm:mt-8">
               <a href="#stock" className="rounded-full bg-amber-600 px-6 py-3 font-semibold text-white shadow-sm hover:bg-amber-700">Browse our stock</a>
               {d.phone && (
@@ -1168,7 +1197,9 @@ function Warm(d: TemplateData) {
                 </a>
               )}
             </div>
-            <p className="mt-6 font-serif text-sm italic text-amber-800/70">Licensed · Pharmacist-led · Genuine stock</p>
+            <p className="mt-6 font-serif text-sm italic text-amber-800/70">
+              {d.compliant ? "Licensed · Pharmacist-led · Genuine stock" : "UP FSDA public pharmacy disclosure"}
+            </p>
           </div>
 
           {/* Arched frame */}
@@ -1184,7 +1215,7 @@ function Warm(d: TemplateData) {
             </div>
             <div className="absolute -bottom-4 -left-3 rounded-2xl border border-amber-200 bg-white px-4 py-3 shadow-lg sm:-left-6">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-600">Stock</p>
-              <p className="font-serif text-lg font-bold leading-tight text-amber-950">{d.fresh ? "Freshly updated" : "Live register"}</p>
+              <p className="font-serif text-lg font-bold leading-tight text-amber-950">{stockStatusWord(d, "Freshly updated", "Live register", "Not added yet")}</p>
             </div>
           </div>
         </div>
@@ -1280,9 +1311,11 @@ function Warm(d: TemplateData) {
         <div className="mx-auto grid max-w-6xl overflow-hidden rounded-3xl sm:grid-cols-2">
           <div className="min-w-0 bg-amber-700 p-7 text-white sm:p-10">
             <h2 className="font-serif text-2xl font-bold sm:text-3xl">Come and see us</h2>
-            <p className="mt-3 flex items-start gap-2 text-amber-50">
-              <Icon name="pin" className="mt-0.5 h-5 w-5 shrink-0" /> <span className="min-w-0 break-words">{d.address}</span>
-            </p>
+            {d.address && (
+              <p className="mt-3 flex items-start gap-2 text-amber-50">
+                <Icon name="pin" className="mt-0.5 h-5 w-5 shrink-0" /> <span className="min-w-0 break-words">{d.address}</span>
+              </p>
+            )}
             {d.phone && (
               <a href={telHref(d.phone)} className="mt-6 inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 font-semibold text-amber-700 hover:bg-amber-50">
                 <Icon name="phone" className="h-4 w-4" /> Call {d.phone}
@@ -1313,13 +1346,13 @@ function Warm(d: TemplateData) {
 function Royal(d: TemplateData) {
   const services: { title: string; body: string }[] = [
     { title: "Curated medicine range", body: "A broad, regularly-refreshed range from trusted manufacturers — searchable below." },
-    { title: "Expert pharmacist care", body: d.pharmacistName ? `${d.pharmacistName} oversees safe, correct dispensing.` : "A registered pharmacist oversees dispensing." },
+    { title: "Expert pharmacist care", body: hasPharmacist(d) ? `${d.pharmacistName} oversees safe, correct dispensing.` : "Registered pharmacist details will appear below once added." },
     { title: "Fully transparent", body: "Licence, pharmacist and live stock — all publicly verifiable on this page." },
   ];
   const stats: [string, string][] = [
     [`${d.stockItems.length}`, "Medicines"],
-    [d.pharmacistName || "On duty", "Pharmacist"],
-    [d.fresh ? "Fresh" : "Live", "Stock"],
+    [d.pharmacistName || "Pending", "Pharmacist"],
+    [stockStatusWord(d, "Fresh", "Listed", "Pending"), "Stock"],
   ];
   return (
     <div className="bg-indigo-950 text-white">
@@ -1443,7 +1476,7 @@ function Royal(d: TemplateData) {
         <div className="flex flex-col gap-6 rounded-3xl bg-gradient-to-r from-violet-600 to-fuchsia-600 p-7 sm:flex-row sm:items-center sm:justify-between sm:p-10">
           <div className="min-w-0">
             <h2 className="text-2xl font-bold">Visit us at the counter</h2>
-            <p className="mt-2 break-words text-violet-100">{d.address}</p>
+            {d.address && <p className="mt-2 break-words text-violet-100">{d.address}</p>}
           </div>
           {d.phone && (
             <a href={telHref(d.phone)} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-white px-6 py-3 font-semibold text-violet-800 hover:bg-violet-50">

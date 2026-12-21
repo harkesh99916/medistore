@@ -61,10 +61,11 @@ export default async function TemplatesGalleryPage() {
                     src={iframeUrl}
                     title={`${tpl.label} design preview`}
                     loading="lazy"
+                    sandbox="allow-same-origin"
                     tabIndex={-1}
                     className="pointer-events-none h-[1066px] w-[150%] origin-top-left scale-[0.666] border-0"
                   />
-                  <Link
+                  <a
                     href={previewUrl}
                     target="_blank"
                     rel="noreferrer"
@@ -79,14 +80,14 @@ export default async function TemplatesGalleryPage() {
                     <h2 className="text-lg font-bold">{tpl.label}</h2>
                     <p className="mt-1 text-sm text-slate-500">{tpl.description}</p>
                   </div>
-                  <Link
+                  <a
                     href={previewUrl}
                     target="_blank"
                     rel="noreferrer"
                     className="shrink-0 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100"
                   >
                     Full preview ↗
-                  </Link>
+                  </a>
                 </div>
               </div>
             );

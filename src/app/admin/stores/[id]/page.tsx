@@ -137,13 +137,13 @@ export default async function ManageStorePage({
               </label>
             )}
             <label className="block">
-              <span className="text-sm font-medium">Monthly fee (₹)</span>
+              <span className="block text-sm font-medium">Monthly fee (₹)</span>
               <input
                 name="monthlyFee"
                 type="number"
                 min={0}
                 defaultValue={store!.monthlyFee}
-                className="mt-1 w-32 rounded-lg border border-slate-300 px-3 py-2 outline-none focus:border-emerald-500"
+                className="mt-1 block w-32 rounded-lg border border-slate-300 px-3 py-2 outline-none focus:border-emerald-500"
               />
             </label>
           </div>
@@ -217,38 +217,38 @@ export default async function ManageStorePage({
         <form action={addPaymentAction} className="mt-4 flex flex-wrap items-end gap-4 border-b border-slate-100 pb-6">
           <input type="hidden" name="storeId" value={store!.id} />
           <label className="block">
-            <span className="text-xs font-medium text-slate-500">Period (month)</span>
+            <span className="block text-xs font-medium text-slate-500">Period (month)</span>
             <input
               name="periodMonth"
               type="month"
               defaultValue={thisMonth}
-              className="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-500"
+              className="mt-1 block rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-500"
             />
           </label>
           <label className="block">
-            <span className="text-xs font-medium text-slate-500">Amount (₹)</span>
+            <span className="block text-xs font-medium text-slate-500">Amount (₹)</span>
             <input
               name="amount"
               type="number"
               min={0}
               defaultValue={store!.monthlyFee}
-              className="mt-1 w-28 rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-500"
+              className="mt-1 block w-28 rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-500"
             />
           </label>
           <label className="block">
-            <span className="text-xs font-medium text-slate-500">Note</span>
+            <span className="block text-xs font-medium text-slate-500">Note</span>
             <input
               name="note"
               type="text"
               placeholder="Optional note (e.g. UTR)"
-              className="mt-1 w-44 rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-500"
+              className="mt-1 block w-44 rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-500"
             />
           </label>
           <label className="block">
-            <span className="text-xs font-medium text-slate-500">Method</span>
+            <span className="block text-xs font-medium text-slate-500">Method</span>
             <select
               name="method"
-              className="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-500"
+              className="mt-1 block rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-500"
             >
               <option value="">—</option>
               <option value="upi">UPI</option>
