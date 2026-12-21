@@ -1,4 +1,5 @@
 export type PharmacistPhotoInfo = {
+  id?: string;
   photoMime: string | null;
   photoUrl: string | null;
 };
@@ -70,7 +71,8 @@ export function pharmacistPhotoSrc(
 ): string | null {
   if (!p) return null;
   if (p.photoMime) {
-    return `/api/photo/${storeId}${version ? `?v=${version}` : ""}`;
+    const base = p.id ? `/api/pharmacist-photo/${p.id}` : `/api/photo/${storeId}`;
+    return `${base}${version ? `?v=${version}` : ""}`;
   }
   return usableImageUrl(p.photoUrl);
 }

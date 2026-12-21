@@ -104,4 +104,11 @@ describe("complianceGaps", () => {
     assert.ok(gaps.includes("Stock added & updated this week"));
     assert.ok(!gaps.includes("Website published"));
   });
+  test("accepts an array of multiple pharmacists", () => {
+    assert.deepEqual(complianceGaps(base, [ph, { name: "P2", regNumber: "R2", photoUrl: null, photoMime: null }]), []);
+    const emptyGaps = complianceGaps(base, []);
+    assert.ok(emptyGaps.includes("Pharmacist name"));
+    assert.ok(emptyGaps.includes("Pharmacist registration number"));
+    assert.ok(emptyGaps.includes("Pharmacist photograph"));
+  });
 });

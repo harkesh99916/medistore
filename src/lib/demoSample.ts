@@ -13,9 +13,13 @@ export const DEMO_TEMPLATE_DATA: TemplateData = {
   phone: "+91 98765 43210",
   isHospital: false,
   licenceNumbers: "Form 20B: 20B/UP/2024/1234 | Form 21B: 21B/UP/2024/1234",
+  licenceValidTill: "31/12/2028",
   licenceHolder: "Rajesh Kumar",
   pharmacistName: "Anita Verma",
   pharmacistReg: "UPSPC-45678",
+  pharmacists: [
+    { id: "dp1", name: "Anita Verma", qualification: "B.Pharm", regNumber: "UPSPC-45678", photoSrc: null },
+  ],
   photoSrc: null,
   shopImageSrc: "/demo-pharmacy.jpg",
   fresh: true,

@@ -15,11 +15,20 @@ if (!store) {
   process.exit(1);
 }
 
-await prisma.pharmacist.update({
+const existing = await prisma.pharmacist.findFirst({
   where: { storeId: store.id },
-  data: { photoData: bytes, photoMime: "image/png" },
+  orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
 });
 
-console.log(`Set test photo on store ${store.id} (${bytes.length} bytes).`);
-console.log(`Photo URL: /api/photo/${store.id}`);
+const pharmacist = existing
+  ? await prisma.pharmacist.update({
+      where: { id: existing.id },
+      data: { photoData: bytes, photoMime: "image/png" },
+    })
+  : await prisma.pharmacist.create({
+      data: { storeId: store.id, name: "Anita Verma", regNumber: "UPSPC-45678", photoData: bytes, photoMime: "image/png" },
+    });
+
+console.log(`Set test photo on pharmacist ${pharmacist.id} for store ${store.id} (${bytes.length} bytes).`);
+console.log(`Photo URL: /api/pharmacist-photo/${pharmacist.id} (legacy: /api/photo/${store.id})`);
 await prisma.$disconnect();

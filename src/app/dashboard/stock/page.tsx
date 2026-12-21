@@ -78,7 +78,7 @@ export default async function StockPage({
       )}
 
       {/* Primary flow: search-and-tap quick add */}
-      <QuickAdd />
+      <QuickAdd isHospital={store.isHospital} />
 
       {/* Current stock with inline quantity edit / remove */}
       <div className="rounded-xl border border-slate-200 bg-white p-5">
@@ -126,13 +126,37 @@ export default async function StockPage({
                     <td className="py-2 pr-4 text-slate-600">{item.manufacturer || "—"}</td>
                     <td className="py-2 pr-4">{item.mrp != null ? item.mrp.toFixed(2) : "—"}</td>
                     {store.isHospital && (
-                      <td className="py-2 pr-4">{item.ptr != null ? item.ptr.toFixed(2) : "—"}</td>
+                      <td className="py-2 pr-4">
+                        <input
+                          form={`stock-row-${item.id}`}
+                          type="number"
+                          name="ptr"
+                          step="0.01"
+                          min={0}
+                          defaultValue={item.ptr ?? ""}
+                          placeholder="—"
+                          aria-label={`PTR for ${item.name}`}
+                          className="w-20 rounded-lg border border-slate-300 px-2 py-1 text-sm outline-none focus:border-emerald-500"
+                        />
+                      </td>
                     )}
                     {store.isHospital && (
-                      <td className="py-2 pr-4">{item.ptc != null ? item.ptc.toFixed(2) : "—"}</td>
+                      <td className="py-2 pr-4">
+                        <input
+                          form={`stock-row-${item.id}`}
+                          type="number"
+                          name="ptc"
+                          step="0.01"
+                          min={0}
+                          defaultValue={item.ptc ?? ""}
+                          placeholder="—"
+                          aria-label={`PTC for ${item.name}`}
+                          className="w-20 rounded-lg border border-slate-300 px-2 py-1 text-sm outline-none focus:border-emerald-500"
+                        />
+                      </td>
                     )}
                     <td className="py-2 pr-4">
-                      <form action={updateStockQtyAction} className="flex items-center gap-1">
+                      <form id={`stock-row-${item.id}`} action={updateStockQtyAction} className="flex items-center gap-1">
                         <input type="hidden" name="id" value={item.id} />
                         <input
                           type="number"

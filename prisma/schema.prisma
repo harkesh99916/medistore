@@ -26,8 +26,9 @@ model Store {
   id             String  @id @default(cuid())
   slug           String  @unique
   name           String
-  licenceNumbers String  @db.Text // e.g. "Form 20B: ...., Form 21B: ...."
-  licenceHolder  String
+  licenceNumbers   String  @db.Text // e.g. "Form 20B: ...., Form 21B: ...."
+  licenceValidTill String? // e.g. "31/12/2028"
+  licenceHolder    String
   address        String  @db.Text
   phone          String?
   isHospital     Boolean @default(false)
@@ -47,7 +48,7 @@ model Store {
   lastReminderAt DateTime?
 
   user         User?
-  pharmacist   Pharmacist?
+  pharmacists  Pharmacist[]
   stockItems   StockItem[]
   stockUploads StockUpload[]
   reminderLogs ReminderLog[]
@@ -90,14 +91,19 @@ model Payment {
 }
 
 model Pharmacist {
-  id        String  @id @default(cuid())
-  storeId   String  @unique
-  store     Store   @relation(fields: [storeId], references: [id], onDelete: Cascade)
-  name      String
-  regNumber String // State Pharmacy Council registration number
-  photoUrl  String? @db.Text // optional external image URL
-  photoData Bytes?  @db.LongBlob // uploaded image bytes (served via /api/photo/[storeId])
-  photoMime String? // content-type of the uploaded image
+  id            String   @id @default(cuid())
+  storeId       String
+  store         Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  name          String
+  qualification String? // e.g. "B.Pharm", "D.Pharm"
+  regNumber     String // State Pharmacy Council registration number
+  photoUrl      String?  @db.Text // optional external image URL
+  photoData     Bytes?   @db.LongBlob // uploaded image bytes (served via /api/pharmacist-photo/[pharmacistId])
+  photoMime     String? // content-type of the uploaded image
+  sortOrder     Int      @default(0)
+  createdAt     DateTime @default(now())
+
+  @@index([storeId])
 }
 
 model StockItem {

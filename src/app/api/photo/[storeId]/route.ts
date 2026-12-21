@@ -11,8 +11,9 @@ export async function GET(
 ) {
   const { storeId } = await params;
 
-  const pharmacist = await prisma.pharmacist.findUnique({
+  const pharmacist = await prisma.pharmacist.findFirst({
     where: { storeId },
+    orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
     select: { photoData: true, photoMime: true, store: { select: { published: true } } },
   });
 

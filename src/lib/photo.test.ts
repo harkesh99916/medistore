@@ -19,6 +19,17 @@ test("a broken stored link doesn't count as a pharmacist photo", () => {
   assert.equal(hasPharmacistPhoto({ photoMime: "image/jpeg", photoUrl: null }), true);
 });
 
+test("pharmacistPhotoSrc uses per-pharmacist endpoint when id is provided", () => {
+  assert.equal(
+    pharmacistPhotoSrc("s1", { id: "p1", photoMime: "image/jpeg", photoUrl: null }, 123),
+    "/api/pharmacist-photo/p1?v=123",
+  );
+  assert.equal(
+    pharmacistPhotoSrc("s1", { photoMime: "image/jpeg", photoUrl: null }, 123),
+    "/api/photo/s1?v=123",
+  );
+});
+
 test("usableImageUrl filters non-https and share-page URLs", () => {
   assert.equal(usableImageUrl("http://x.com/a.jpg"), null);
   assert.equal(usableImageUrl("https://drive.google.com/file/d/abc/view"), null);

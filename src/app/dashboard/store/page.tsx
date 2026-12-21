@@ -2,7 +2,13 @@ import { redirect } from "next/navigation";
 import { ImageInput } from "@/components/ImageInput";
 import { requireStoreOwner } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { updateStoreAction } from "@/app/actions";
+import {
+  updateStoreAction,
+  addPharmacistAction,
+  updatePharmacistAction,
+  removePharmacistAction,
+} from "@/app/actions";
+import { ConfirmSubmit } from "@/components/ConfirmSubmit";
 import { pharmacistPhotoSrc, shopImageSrc, usableImageUrl } from "@/lib/photo";
 import { TEMPLATES } from "@/app/s/[slug]/templates";
 
@@ -14,6 +20,7 @@ const ERRORS: Record<string, string> = {
   photourl: "That image link won't display. Paste a full link starting with https:// that opens the picture itself.",
   photoshare: "Google Drive / Photos, OneDrive and Dropbox share links open a web page, not a picture. Please upload the photo instead.",
   noname: "Store name can't be empty. Nothing was saved.",
+  nopharmacist: "Pharmacist name can't be empty. Nothing was saved.",
 };
 
 export default async function StoreDetailsPage({
@@ -27,14 +34,23 @@ export default async function StoreDetailsPage({
   const store = await prisma.store.findUnique({
     where: { id: session.storeId },
     include: {
-      pharmacist: {
-        select: { name: true, regNumber: true, photoUrl: true, photoMime: true },
+      pharmacists: {
+        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+        select: {
+          id: true,
+          name: true,
+          qualification: true,
+          regNumber: true,
+          photoUrl: true,
+          photoMime: true,
+        },
       },
     },
   });
   if (!store) redirect("/login");
 
-  const p = store.pharmacist;
+  const p = store.pharmacists[0] ?? null;
+  const additionalPharmacists = store.pharmacists.slice(1);
   const photoSrc = pharmacistPhotoSrc(store.id, p, store.updatedAt.getTime());
   const shopSrc = shopImageSrc(store.id, store, store.updatedAt.getTime());
 
@@ -60,6 +76,12 @@ export default async function StoreDetailsPage({
             defaultValue={store.licenceNumbers}
             placeholder="Form 20B: ... | Form 21B: ..."
           />
+          <Field
+            label="Licence validity (optional)"
+            name="licenceValidTill"
+            defaultValue={store.licenceValidTill ?? ""}
+            placeholder="e.g. Valid till 31/12/2028"
+          />
           <Field label="Licence holder name" name="licenceHolder" defaultValue={store.licenceHolder} />
           <Textarea label="Premises address" name="address" defaultValue={store.address} />
           <Field label="Phone (optional)" name="phone" defaultValue={store.phone ?? ""} />
@@ -67,6 +89,12 @@ export default async function StoreDetailsPage({
 
         <Section title="Registered pharmacist">
           <Field label="Pharmacist name" name="pharmacistName" defaultValue={p?.name ?? ""} />
+          <Field
+            label="Qualification (optional)"
+            name="pharmacistQualification"
+            defaultValue={p?.qualification ?? ""}
+            placeholder="e.g. B.Pharm, D.Pharm"
+          />
           <Field
             label="Registration number"
             name="pharmacistReg"
@@ -228,6 +256,122 @@ export default async function StoreDetailsPage({
           Save changes
         </button>
       </form>
+
+      {/* Additional pharmacists for 24x7 & hospital pharmacies */}
+      <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
+        <div>
+          <h2 className="text-base font-semibold text-slate-900">
+            Additional pharmacists (24×7 &amp; hospital stores)
+          </h2>
+          <p className="mt-1 text-sm text-slate-500">
+            Add shift or duty pharmacists if your pharmacy has more than one registered pharmacist.
+          </p>
+        </div>
+
+        {additionalPharmacists.length > 0 && (
+          <div className="space-y-4">
+            {additionalPharmacists.map((ph) => {
+              const phPhoto = pharmacistPhotoSrc(store.id, ph, store.updatedAt.getTime());
+              return (
+                <div key={ph.id} className="space-y-4 rounded-lg border border-slate-200 p-4">
+                  <form action={updatePharmacistAction} className="space-y-4">
+                    <input type="hidden" name="id" value={ph.id} />
+                    <Field label="Pharmacist name" name="name" defaultValue={ph.name} required />
+                    <Field
+                      label="Qualification (optional)"
+                      name="qualification"
+                      defaultValue={ph.qualification ?? ""}
+                      placeholder="e.g. B.Pharm, D.Pharm"
+                    />
+                    <Field
+                      label="Registration number"
+                      name="regNumber"
+                      defaultValue={ph.regNumber}
+                    />
+                    <div className="space-y-2">
+                      <span className="text-sm font-medium">Pharmacist photograph</span>
+                      <div className="flex items-start gap-4">
+                        {phPhoto ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={phPhoto}
+                            alt={`Pharmacist ${ph.name}`}
+                            className="h-16 w-16 rounded-lg object-cover ring-1 ring-slate-200"
+                          />
+                        ) : (
+                          <div className="flex h-16 w-16 items-center justify-center rounded-lg bg-slate-100 text-xs text-slate-400">
+                            No photo
+                          </div>
+                        )}
+                        <div className="flex-1 space-y-2">
+                          <ImageInput name="photoFile" className="block w-full text-sm" />
+                          {phPhoto && (
+                            <label className="flex items-center gap-2 text-xs text-slate-500">
+                              <input type="checkbox" name="removePhoto" className="h-4 w-4 rounded border-slate-300" />
+                              Remove current photo
+                            </label>
+                          )}
+                        </div>
+                      </div>
+                      <details className="text-xs text-slate-400">
+                        <summary className="cursor-pointer">Or use an external image URL</summary>
+                        <input
+                          name="photoUrl"
+                          defaultValue={usableImageUrl(ph.photoUrl) ?? ""}
+                          placeholder="https://..."
+                          className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-500"
+                        />
+                      </details>
+                    </div>
+                    <button className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">
+                      Save pharmacist
+                    </button>
+                  </form>
+                  <form action={removePharmacistAction} className="border-t border-slate-100 pt-3">
+                    <input type="hidden" name="id" value={ph.id} />
+                    <ConfirmSubmit
+                      message={`Remove pharmacist ${ph.name}?`}
+                      className="text-sm font-semibold text-red-600 hover:underline"
+                    >
+                      Remove pharmacist
+                    </ConfirmSubmit>
+                  </form>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        <details className="rounded-lg border border-dashed border-slate-300 p-4">
+          <summary className="cursor-pointer text-sm font-semibold text-emerald-700">
+            + Add another pharmacist
+          </summary>
+          <form action={addPharmacistAction} className="mt-4 space-y-4">
+            <Field label="Pharmacist name" name="name" placeholder="Full name" required />
+            <Field
+              label="Qualification (optional)"
+              name="qualification"
+              placeholder="e.g. B.Pharm, D.Pharm"
+            />
+            <Field label="Registration number" name="regNumber" placeholder="UPSPC-..." />
+            <div className="space-y-2">
+              <span className="text-sm font-medium">Pharmacist photograph (optional)</span>
+              <ImageInput name="photoFile" className="block w-full text-sm" />
+              <details className="text-xs text-slate-400">
+                <summary className="cursor-pointer">Or use an external image URL</summary>
+                <input
+                  name="photoUrl"
+                  placeholder="https://..."
+                  className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-500"
+                />
+              </details>
+            </div>
+            <button className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
+              Add pharmacist
+            </button>
+          </form>
+        </details>
+      </section>
 
     </div>
   );

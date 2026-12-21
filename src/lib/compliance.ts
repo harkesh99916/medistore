@@ -2,9 +2,18 @@ import type { Store } from "@prisma/client";
 import { hasPharmacistPhoto, type PharmacistPhotoInfo } from "./photo";
 
 export type PharmacistInfo = PharmacistPhotoInfo & {
+  id?: string;
   name: string;
+  qualification?: string | null;
   regNumber: string;
 };
+
+export type PharmacistInput = PharmacistInfo | PharmacistInfo[] | null | undefined;
+
+function toPharmacistList(p: PharmacistInput): PharmacistInfo[] {
+  if (!p) return [];
+  return Array.isArray(p) ? p : [p];
+}
 
 export type ComplianceCheck = {
   label: string;
@@ -62,8 +71,9 @@ export function stockIsFresh(stockUpdatedAt: Date | null, now: number = Date.now
 
 export function buildChecklist(
   store: Store,
-  pharmacist: PharmacistInfo | null,
+  pharmacist: PharmacistInput,
 ): ComplianceCheck[] {
+  const list = toPharmacistList(pharmacist);
   return [
     { label: "Store name", done: store.name.trim().length > 0 },
     {
@@ -73,14 +83,14 @@ export function buildChecklist(
     },
     { label: "Licence holder name", done: store.licenceHolder.trim().length > 0 },
     { label: "Premises address", done: store.address.trim().length > 0 },
-    { label: "Pharmacist name", done: !!pharmacist && pharmacist.name.trim().length > 0 },
+    { label: "Pharmacist name", done: list.some((p) => p.name.trim().length > 0) },
     {
       label: "Pharmacist registration number",
-      done: !!pharmacist && pharmacist.regNumber.trim().length > 0,
+      done: list.some((p) => p.regNumber.trim().length > 0),
     },
     {
       label: "Pharmacist photograph",
-      done: hasPharmacistPhoto(pharmacist),
+      done: list.some((p) => hasPharmacistPhoto(p)),
     },
     {
       label: "Stock added & updated this week",
@@ -102,7 +112,7 @@ export const STOCK_FRESH_WINDOW_DAYS = STOCK_FRESH_DAYS;
  * checklist item except "Website published". Empty = compliant. Drives the
  * public "compliant" claims and the admin's pre-publish warning.
  */
-export function complianceGaps(store: Store, pharmacist: PharmacistInfo | null): string[] {
+export function complianceGaps(store: Store, pharmacist: PharmacistInput): string[] {
   return buildChecklist(store, pharmacist)
     .filter((c) => !c.done && c.label !== "Website published")
     .map((c) => c.label);

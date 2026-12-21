@@ -27,7 +27,7 @@ function AddButton() {
   );
 }
 
-export default function QuickAdd() {
+export default function QuickAdd({ isHospital = false }: { isHospital?: boolean }) {
   const [q, setQ] = useState("");
   const [results, setResults] = useState<Medicine[]>([]);
   const [loading, setLoading] = useState(false);
@@ -126,6 +126,29 @@ export default function QuickAdd() {
                   .join(" · ")}
               </p>
             </div>
+
+            {isHospital && (
+              <>
+                <input
+                  type="number"
+                  name="ptr"
+                  step="0.01"
+                  min={0}
+                  placeholder="PTR ₹"
+                  aria-label="PTR"
+                  className="w-20 rounded-lg border border-slate-300 px-2 py-1 text-sm outline-none focus:border-emerald-500"
+                />
+                <input
+                  type="number"
+                  name="ptc"
+                  step="0.01"
+                  min={0}
+                  placeholder="PTC ₹"
+                  aria-label="PTC"
+                  className="w-20 rounded-lg border border-slate-300 px-2 py-1 text-sm outline-none focus:border-emerald-500"
+                />
+              </>
+            )}
 
             <input
               type="number"

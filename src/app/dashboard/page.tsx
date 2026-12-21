@@ -13,14 +13,15 @@ export default async function DashboardOverview() {
   const store = await prisma.store.findUnique({
     where: { id: session.storeId },
     include: {
-      pharmacist: {
+      pharmacists: {
+        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
         select: { name: true, regNumber: true, photoUrl: true, photoMime: true },
       },
     },
   });
   if (!store) redirect("/login");
 
-  const checklist = buildChecklist(store, store.pharmacist);
+  const checklist = buildChecklist(store, store.pharmacists);
   const doneCount = checklist.filter((c) => c.done).length;
   const allDone = doneCount === checklist.length;
   const base = publicBaseUrl();

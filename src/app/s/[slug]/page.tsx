@@ -88,8 +88,16 @@ export default async function StorePublicPage({
   const store = await prisma.store.findUnique({
     where: { slug },
     include: {
-      pharmacist: {
-        select: { name: true, regNumber: true, photoUrl: true, photoMime: true },
+      pharmacists: {
+        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+        select: {
+          id: true,
+          name: true,
+          qualification: true,
+          regNumber: true,
+          photoUrl: true,
+          photoMime: true,
+        },
       },
       stockItems: { orderBy: { name: "asc" } },
       products: { orderBy: [{ category: "asc" }, { sortOrder: "asc" }, { createdAt: "asc" }] },
@@ -111,7 +119,15 @@ export default async function StorePublicPage({
   }
 
   const fresh = stockIsFresh(store.stockUpdatedAt);
-  const photoSrc = pharmacistPhotoSrc(store.id, store.pharmacist, store.updatedAt.getTime());
+  const publicPharmacists = store.pharmacists.map((p) => ({
+    id: p.id,
+    name: p.name,
+    qualification: p.qualification,
+    regNumber: p.regNumber,
+    photoSrc: pharmacistPhotoSrc(store.id, p, store.updatedAt.getTime()),
+  }));
+  const primary = publicPharmacists[0] ?? null;
+  const photoSrc = primary?.photoSrc ?? null;
 
   // Public "Shop" catalog — store products grouped by category (separate from stock).
   const catalogProducts: CatalogProduct[] = unifyCategories(store.products).map((p) => ({
@@ -144,9 +160,11 @@ export default async function StorePublicPage({
     phone: store.phone,
     isHospital: store.isHospital,
     licenceNumbers: store.licenceNumbers,
+    licenceValidTill: store.licenceValidTill ?? null,
     licenceHolder: store.licenceHolder,
-    pharmacistName: store.pharmacist?.name ?? "",
-    pharmacistReg: store.pharmacist?.regNumber ?? "",
+    pharmacistName: primary?.name ?? "",
+    pharmacistReg: primary?.regNumber ?? "",
+    pharmacists: publicPharmacists,
     photoSrc,
     stockItems: store.stockItems.map((i) => ({
       id: i.id,
@@ -160,7 +178,7 @@ export default async function StorePublicPage({
       quantity: i.quantity,
     })),
     fresh,
-    compliant: complianceGaps(store, store.pharmacist).length === 0,
+    compliant: complianceGaps(store, store.pharmacists).length === 0,
     // Storefront photo: the hero background in most designs (null when unset).
     shopImageSrc: shopSrc,
     stockLabel: store.stockUpdatedAt

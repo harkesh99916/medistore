@@ -10,6 +10,14 @@ import { publicBaseUrl } from "@/lib/baseUrl";
 
 export type { StockRow } from "./StockTable";
 
+export type PublicPharmacist = {
+  id: string;
+  name: string;
+  qualification: string | null;
+  regNumber: string;
+  photoSrc: string | null;
+};
+
 /** Data every template receives — mapped from the Prisma store in page.tsx.
  * Each template renders a COMPLETE pharmacy website: its own branded navbar,
  * full-bleed section bands, shop, stock register and footer. The seven designs
@@ -21,9 +29,11 @@ export type TemplateData = {
   phone: string | null;
   isHospital: boolean;
   licenceNumbers: string;
+  licenceValidTill?: string | null;
   licenceHolder: string;
   pharmacistName: string;
   pharmacistReg: string;
+  pharmacists?: PublicPharmacist[];
   photoSrc: string | null;
   stockItems: StockRow[];
   fresh: boolean;
@@ -113,8 +123,32 @@ function HeroBg({ src, tone, centered = false }: { src?: string | null; tone: "l
 
 const kind = (isHospital: boolean) => (isHospital ? "Hospital Pharmacy" : "Retail Pharmacy");
 const telHref = (phone: string) => telHrefFromPhone(phone);
+const getPharmacists = (d: TemplateData): PublicPharmacist[] => {
+  if (d.pharmacists && d.pharmacists.length > 0) return d.pharmacists;
+  if (d.pharmacistName.trim() || d.pharmacistReg.trim() || d.photoSrc) {
+    return [
+      {
+        id: "primary",
+        name: d.pharmacistName,
+        qualification: null,
+        regNumber: d.pharmacistReg,
+        photoSrc: d.photoSrc,
+      },
+    ];
+  }
+  return [];
+};
+const pharmacistHeading = (d: TemplateData) =>
+  getPharmacists(d).length > 1 ? "Registered Pharmacists" : "Registered Pharmacist";
+const pharmacistSummary = (d: TemplateData) => {
+  const list = getPharmacists(d).filter((p) => p.name.trim().length > 0);
+  if (list.length === 0) return "";
+  if (list.length === 1) return list[0].name;
+  return `${list[0].name} +${list.length - 1} more`;
+};
 const hasLicence = (d: TemplateData) => d.licenceNumbers.trim().length > 0;
-const hasPharmacist = (d: TemplateData) => d.pharmacistName.trim().length > 0;
+const hasPharmacist = (d: TemplateData) =>
+  getPharmacists(d).some((p) => p.name.trim().length > 0);
 const stockStatusWord = (d: TemplateData, freshWord: string, listedWord: string, emptyWord = "Not added") =>
   d.fresh ? freshWord : d.stockItems.length > 0 ? listedWord : emptyWord;
 
@@ -156,12 +190,60 @@ function InfoRows({ rows, dt, dd }: { rows: [string, string][]; dt: string; dd: 
 
 const licenceRows = (d: TemplateData): [string, string][] => [
   ["Licence number(s)", d.licenceNumbers || "—"],
+  ...(d.licenceValidTill?.trim() ? ([["Valid till", d.licenceValidTill.trim()]] as [string, string][]) : []),
   ["Licence holder", d.licenceHolder || "—"],
 ];
-const pharmacistRows = (d: TemplateData): [string, string][] => [
-  ["Name", d.pharmacistName || "—"],
-  ["Registration no.", d.pharmacistReg || "—"],
+const pharmacistRowsFor = (p: PublicPharmacist): [string, string][] => [
+  ["Name", p.name || "—"],
+  ...(p.qualification?.trim() ? ([["Qualification", p.qualification.trim()]] as [string, string][]) : []),
+  ["Registration no.", p.regNumber || "—"],
 ];
+const pharmacistRows = (d: TemplateData): [string, string][] => {
+  const first = getPharmacists(d)[0];
+  return first
+    ? pharmacistRowsFor(first)
+    : [
+        ["Name", "—"],
+        ["Registration no.", "—"],
+      ];
+};
+
+function PharmacistsBlock({
+  d,
+  dt,
+  dd,
+  photoClass,
+  dividerClass,
+  showPrimaryPhoto = true,
+}: {
+  d: TemplateData;
+  dt: string;
+  dd: string;
+  photoClass?: string;
+  dividerClass: string;
+  showPrimaryPhoto?: boolean;
+}) {
+  const list = getPharmacists(d);
+  if (list.length === 0) {
+    return <InfoRows rows={pharmacistRows(d)} dt={dt} dd={dd} />;
+  }
+  return (
+    <div className="space-y-4">
+      {list.map((p, idx) => (
+        <div key={p.id} className={idx > 0 ? `border-t pt-4 ${dividerClass}` : ""}>
+          {p.photoSrc && photoClass && (showPrimaryPhoto || idx > 0) && (
+            <Photo
+              src={p.photoSrc}
+              alt={`Pharmacist ${p.name}`.trim()}
+              className={`mb-3 object-cover object-top ${photoClass}`}
+            />
+          )}
+          <InfoRows rows={pharmacistRowsFor(p)} dt={dt} dd={dd} />
+        </div>
+      ))}
+    </div>
+  );
+}
 
 /* --- Store-branded navbar + footer (every design styles its own) ---------- */
 
@@ -336,7 +418,7 @@ function Classic(d: TemplateData) {
               <div className="space-y-2.5 p-5 sm:p-6">
                 {([
                   ["Drug licence", d.licenceNumbers || "Not added yet"],
-                  ["Pharmacist", d.pharmacistName || "Not added yet"],
+                  ["Pharmacist", pharmacistSummary(d) || "Not added yet"],
                   ["Stock updated", stockStatusWord(d, "Recently", "See register", "Not added yet")],
                 ] as [string, string][]).map(([k, v]) => (
                   <div key={k} className="flex items-start justify-between gap-4 rounded-lg bg-slate-50 px-3 py-2 text-sm">
@@ -387,7 +469,20 @@ function Classic(d: TemplateData) {
           </div>
           <div className="grid min-w-0 gap-4 sm:grid-cols-2 sm:gap-5">
             <ClassicInfo title="Drug Licence" icon="doc" rows={licenceRows(d)} />
-            <ClassicInfo title="Registered Pharmacist" icon="badge" rows={pharmacistRows(d)} />
+            <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+              <div className="mb-3 flex items-center gap-2">
+                <Icon name="badge" className="h-5 w-5 text-emerald-600" />
+                <h3 className="font-semibold text-slate-800">{pharmacistHeading(d)}</h3>
+              </div>
+              <PharmacistsBlock
+                d={d}
+                dt="text-slate-500"
+                dd="font-medium text-slate-800"
+                photoClass="h-16 w-16 rounded-xl ring-1 ring-slate-200"
+                dividerClass="border-slate-100"
+                showPrimaryPhoto={false}
+              />
+            </div>
           </div>
         </div>
       </section>
@@ -491,7 +586,7 @@ function Modern(d: TemplateData) {
       ? { icon: "shield", title: "FSDA-Compliant Pharmacy", text: "Licence and pharmacist details are publicly disclosed, as required by UP FSDA." }
       : { icon: "shield", title: "Public Disclosure", text: "Licence and pharmacist details are listed on this page." },
     { icon: "clock", title: d.fresh ? "Stock Updated Regularly" : "Live Stock Register", text: d.stockLabel },
-    { icon: "badge", title: "Registered Pharmacist", text: hasPharmacist(d) ? `${d.pharmacistName}${d.pharmacistReg ? ` · Reg. ${d.pharmacistReg}` : ""}` : "Details will appear here once added." },
+    { icon: "badge", title: pharmacistHeading(d), text: hasPharmacist(d) ? `${pharmacistSummary(d)}${d.pharmacistReg ? ` · Reg. ${d.pharmacistReg}` : ""}` : "Details will appear here once added." },
     { icon: "qr", title: "Verify at the Counter", text: "A QR standee at the billing counter links straight to this page." },
   ];
   const services: { icon: IconName; title: string; body: string }[] = [
@@ -536,7 +631,7 @@ function Modern(d: TemplateData) {
           </div>
           <div className="mt-8 flex flex-wrap gap-2 sm:mt-10 sm:gap-3">
             <StatChip icon="pill" value={`${d.stockItems.length}`} label="medicines" />
-            <StatChip icon="badge" value={d.pharmacistName || "Pending"} label="pharmacist" />
+            <StatChip icon="badge" value={pharmacistSummary(d) || "Pending"} label={getPharmacists(d).length > 1 ? "pharmacists" : "pharmacist"} />
             <StatChip icon="clock" value={stockStatusWord(d, "Fresh", "Listed", "Pending")} label="stock" />
           </div>
         </div>
@@ -617,7 +712,16 @@ function Modern(d: TemplateData) {
       <section id="licence" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-12 sm:px-6 sm:py-14">
         <div className="grid gap-4 sm:grid-cols-2 sm:gap-6">
           <ModCard title="Drug Licence" rows={licenceRows(d)} />
-          <ModCard title="Registered Pharmacist" rows={pharmacistRows(d)} photo={<PharmacistPhoto d={d} className="mb-4 h-20 w-20 rounded-2xl ring-1 ring-slate-100" />} />
+          <div className="min-w-0 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-100 sm:p-6">
+            <h3 className="mb-3 text-base font-bold text-emerald-700">{pharmacistHeading(d)}</h3>
+            <PharmacistsBlock
+              d={d}
+              dt="text-slate-400"
+              dd="font-semibold text-slate-700"
+              photoClass="h-20 w-20 rounded-2xl ring-1 ring-slate-100"
+              dividerClass="border-slate-100"
+            />
+          </div>
         </div>
       </section>
 
@@ -725,14 +829,32 @@ function Minimal(d: TemplateData) {
 
       {/* LICENSING */}
       <section id="licence" className="mx-auto max-w-3xl scroll-mt-20 border-t border-slate-200 px-4 py-12 sm:px-6 sm:py-14">
-        <h2 className="text-xs font-medium uppercase tracking-[0.25em] text-slate-400">Licensing &amp; pharmacist</h2>
-        <PharmacistPhoto d={d} className="mt-8 h-24 w-24 grayscale" />
+        <h2 className="text-xs font-medium uppercase tracking-[0.25em] text-slate-400">Licensing &amp; {getPharmacists(d).length > 1 ? "pharmacists" : "pharmacist"}</h2>
         <dl className="mt-8 grid gap-x-10 gap-y-7 sm:grid-cols-2">
           <MinRow label="Drug licence number(s)" value={d.licenceNumbers || "—"} />
+          {d.licenceValidTill?.trim() && (
+            <MinRow label="Valid till" value={d.licenceValidTill.trim()} />
+          )}
           <MinRow label="Licence holder" value={d.licenceHolder || "—"} />
-          <MinRow label="Registered pharmacist" value={d.pharmacistName || "—"} />
-          <MinRow label="Registration no." value={d.pharmacistReg || "—"} />
         </dl>
+        <div className="mt-8 border-t border-slate-200 pt-8">
+          <div className="grid gap-8 sm:grid-cols-2">
+            {(getPharmacists(d).length > 0 ? getPharmacists(d) : [{ id: "empty", name: "", qualification: null, regNumber: "", photoSrc: null }]).map((p) => (
+              <div key={p.id} className="min-w-0 space-y-4">
+                {p.photoSrc && (
+                  <Photo src={p.photoSrc} alt={`Pharmacist ${p.name}`.trim()} className="h-24 w-24 object-cover object-top grayscale" />
+                )}
+                <dl className="space-y-3">
+                  <MinRow label="Registered pharmacist" value={p.name || "—"} />
+                  {p.qualification?.trim() && (
+                    <MinRow label="Qualification" value={p.qualification.trim()} />
+                  )}
+                  <MinRow label="Registration no." value={p.regNumber || "—"} />
+                </dl>
+              </div>
+            ))}
+          </div>
+        </div>
       </section>
 
       {/* SHOP */}
@@ -860,7 +982,16 @@ function Bold(d: TemplateData) {
           <p className="mt-3 max-w-xl text-slate-400">Everything the FSDA asks us to publish — licence, licence holder and pharmacist — right here.</p>
           <div className="mt-8 grid gap-4 sm:grid-cols-2 sm:gap-5">
             <BoldCard title="Drug Licence" rows={licenceRows(d)} />
-            <BoldCard title="Registered Pharmacist" rows={pharmacistRows(d)} photo={<PharmacistPhoto d={d} className="mb-4 h-20 w-20 rounded-lg border-2 border-emerald-400" />} />
+            <div className="min-w-0 rounded-xl border-2 border-slate-700 bg-slate-800 p-5 sm:p-6">
+              <h3 className="mb-3 text-sm font-black uppercase tracking-wider text-emerald-400">{pharmacistHeading(d)}</h3>
+              <PharmacistsBlock
+                d={d}
+                dt="text-slate-400"
+                dd="font-bold text-white"
+                photoClass="h-20 w-20 rounded-lg border-2 border-emerald-400"
+                dividerClass="border-slate-700"
+              />
+            </div>
           </div>
         </div>
       </section>
@@ -959,7 +1090,7 @@ function BoldCard({ title, rows, photo }: { title: string; rows: [string, string
 function Clinical(d: TemplateData) {
   const tiles: { icon: IconName; label: string; value: string }[] = [
     { icon: "doc", label: "Drug licence", value: d.licenceNumbers || "Not added yet" },
-    { icon: "badge", label: "Registered pharmacist", value: d.pharmacistName || "Not added yet" },
+    { icon: "badge", label: pharmacistHeading(d), value: pharmacistSummary(d) || "Not added yet" },
     { icon: "clock", label: "Stock register", value: stockStatusWord(d, "Recently updated", "See register", "Not added yet") },
   ];
   return (
@@ -1039,17 +1170,22 @@ function Clinical(d: TemplateData) {
           <div className="overflow-hidden rounded-xl border border-sky-100 bg-white">
             <h2 className="border-b border-sky-100 bg-sky-50/70 px-5 py-3 text-sm font-bold uppercase tracking-wide text-sky-800">Patient information</h2>
             <div className="space-y-5 p-5">
-              <div className="flex items-center gap-4">
-                {d.photoSrc ? (
-                  <Photo src={d.photoSrc} alt={`Pharmacist ${d.pharmacistName}`} className="h-14 w-14 shrink-0 rounded-lg object-cover ring-1 ring-sky-100" />
-                ) : (
-                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-sky-500"><Icon name="badge" className="h-7 w-7" /></div>
-                )}
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-sky-600">Registered pharmacist</p>
-                  <p className="break-words font-semibold text-slate-800">{d.pharmacistName || "Not added yet"}</p>
-                  {d.pharmacistReg && <p className="break-words text-sm text-slate-500">Reg. {d.pharmacistReg}</p>}
-                </div>
+              <div className="space-y-4">
+                <p className="text-xs font-semibold uppercase tracking-wide text-sky-600">{pharmacistHeading(d)}</p>
+                {(getPharmacists(d).length > 0 ? getPharmacists(d) : [{ id: "empty", name: "", qualification: null, regNumber: "", photoSrc: null }]).map((p, idx) => (
+                  <div key={p.id} className={`flex items-center gap-4 ${idx > 0 ? "border-t border-sky-100 pt-4" : ""}`}>
+                    {p.photoSrc ? (
+                      <Photo src={p.photoSrc} alt={`Pharmacist ${p.name}`.trim()} className="h-14 w-14 shrink-0 rounded-lg object-cover object-top ring-1 ring-sky-100" />
+                    ) : (
+                      <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-sky-500"><Icon name="badge" className="h-7 w-7" /></div>
+                    )}
+                    <div className="min-w-0">
+                      <p className="break-words font-semibold text-slate-800">{p.name || "Not added yet"}</p>
+                      {p.qualification?.trim() && <p className="break-words text-xs font-medium text-sky-700">{p.qualification.trim()}</p>}
+                      {p.regNumber && <p className="break-words text-sm text-slate-500">Reg. {p.regNumber}</p>}
+                    </div>
+                  </div>
+                ))}
               </div>
               <div>
                 <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-sky-600">Drug licence</p>
@@ -1249,9 +1385,14 @@ function Warm(d: TemplateData) {
               <InfoRows rows={licenceRows(d)} dt="text-amber-900/50" dd="font-semibold text-amber-950" />
             </div>
             <div className="min-w-0">
-              <h3 className="mb-3 font-serif text-lg font-bold text-amber-700">Registered Pharmacist</h3>
-              <PharmacistPhoto d={d} className="mb-4 h-20 w-20 rounded-full border-4 border-double border-amber-300" />
-              <InfoRows rows={pharmacistRows(d)} dt="text-amber-900/50" dd="font-semibold text-amber-950" />
+              <h3 className="mb-3 font-serif text-lg font-bold text-amber-700">{pharmacistHeading(d)}</h3>
+              <PharmacistsBlock
+                d={d}
+                dt="text-amber-900/50"
+                dd="font-semibold text-amber-950"
+                photoClass="h-20 w-20 rounded-full border-4 border-double border-amber-300"
+                dividerClass="border-amber-200/70"
+              />
             </div>
           </div>
         </div>
@@ -1351,7 +1492,7 @@ function Royal(d: TemplateData) {
   ];
   const stats: [string, string][] = [
     [`${d.stockItems.length}`, "Medicines"],
-    [d.pharmacistName || "Pending", "Pharmacist"],
+    [pharmacistSummary(d) || "Pending", getPharmacists(d).length > 1 ? "Pharmacists" : "Pharmacist"],
     [stockStatusWord(d, "Fresh", "Listed", "Pending"), "Stock"],
   ];
   return (
@@ -1423,7 +1564,16 @@ function Royal(d: TemplateData) {
       <section id="licence" className="scroll-mt-20 border-y border-white/10 bg-white/[0.03]">
         <div className="mx-auto grid max-w-6xl gap-4 px-4 py-12 sm:grid-cols-2 sm:gap-6 sm:px-6 sm:py-16">
           <RoyalCard title="Drug Licence" rows={licenceRows(d)} />
-          <RoyalCard title="Registered Pharmacist" rows={pharmacistRows(d)} photo={<PharmacistPhoto d={d} className="mb-4 h-20 w-20 rounded-full ring-2 ring-fuchsia-300/60" />} />
+          <div className="min-w-0 rounded-3xl bg-white/5 p-5 ring-1 ring-white/10 backdrop-blur sm:p-6">
+            <h3 className="mb-3 text-xs font-bold uppercase tracking-widest text-fuchsia-300">{pharmacistHeading(d)}</h3>
+            <PharmacistsBlock
+              d={d}
+              dt="text-violet-300/70"
+              dd="font-semibold text-white"
+              photoClass="h-20 w-20 rounded-full ring-2 ring-fuchsia-300/60"
+              dividerClass="border-white/10"
+            />
+          </div>
         </div>
       </section>
 

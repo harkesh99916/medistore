@@ -24,14 +24,15 @@ async function seedDemoStore() {
       slug: "sunrise-medical",
       name: "Sunrise Medical Store",
       licenceNumbers: "Form 20B: 20B/UP/2024/1234 | Form 21B: 21B/UP/2024/1234",
+      licenceValidTill: "31/12/2028",
       licenceHolder: "Rajesh Kumar",
       address: "12 Hazratganj, Lucknow, Uttar Pradesh 226001",
       phone: "+91 98765 43210",
       isHospital: false,
       published: true,
       stockUpdatedAt: new Date(),
-      pharmacist: {
-        create: { name: "Anita Verma", regNumber: "UPSPC-45678", photoUrl: "" },
+      pharmacists: {
+        create: [{ name: "Anita Verma", qualification: "B.Pharm", regNumber: "UPSPC-45678", photoUrl: "" }],
       },
       stockItems: {
         create: [

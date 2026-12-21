@@ -54,14 +54,17 @@ export default async function ManageStorePage({
     where: { id },
     include: {
       user: { select: { email: true } },
-      pharmacist: { select: { name: true, regNumber: true, photoUrl: true, photoMime: true } },
+      pharmacists: {
+        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+        select: { name: true, regNumber: true, photoUrl: true, photoMime: true },
+      },
       payments: { orderBy: [{ periodMonth: "desc" }, { createdAt: "desc" }] },
     },
   });
   if (!store) notFound();
 
   const thisMonth = periodMonthIST();
-  const gaps = complianceGaps(store, store.pharmacist);
+  const gaps = complianceGaps(store, store.pharmacists);
   const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
   const shopSrc = shopImageSrc(store.id, store, store.updatedAt.getTime());
 

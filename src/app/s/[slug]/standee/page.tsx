@@ -40,7 +40,12 @@ export default async function StandeePage({
 
   const store = await prisma.store.findUnique({
     where: { slug },
-    include: { pharmacist: { select: { name: true, regNumber: true, photoUrl: true, photoMime: true } } },
+    include: {
+      pharmacists: {
+        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+        select: { name: true, regNumber: true, photoUrl: true, photoMime: true },
+      },
+    },
   });
   if (!store) notFound();
 
@@ -51,7 +56,7 @@ export default async function StandeePage({
   }
 
   // Only claim compliance when licence, pharmacist and fresh stock are in place.
-  const compliant = complianceGaps(store, store.pharmacist).length === 0;
+  const compliant = complianceGaps(store, store.pharmacists).length === 0;
   const base = publicBaseUrl();
   const publicUrl = `${base}/s/${store.slug}`;
   const qr = await qrDataUrl(publicUrl);

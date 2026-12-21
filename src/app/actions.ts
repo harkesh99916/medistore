@@ -215,6 +215,56 @@ function imageLinkField(formData: FormData, field: string, back: string): string
   return r.url;
 }
 
+/**
+ * Read a pharmacist's uploaded photo / external URL / remove flag into Prisma fields.
+ * Validates MIME type, size limit, and https:// image URL rules.
+ */
+async function readPharmacistPhotoFields(
+  formData: FormData,
+  back: string,
+  keys: { remove: string; url: string; file: string } = {
+    remove: "removePhoto",
+    url: "pharmacistPhotoUrl",
+    file: "pharmacistPhotoFile",
+  },
+): Promise<{
+  photoUrl: string | null;
+  photoData?: Uint8Array<ArrayBuffer> | null;
+  photoMime?: string | null;
+}> {
+  const removePhoto = formData.get(keys.remove) === "on";
+  const photoUrlInput = imageLinkField(formData, keys.url, back);
+  const file = formData.get(keys.file) as File | null;
+
+  // undefined => leave the stored image unchanged; null => clear it.
+  const photoFields: {
+    photoData?: Uint8Array<ArrayBuffer> | null;
+    photoMime?: string | null;
+  } = {};
+
+  if (removePhoto) {
+    photoFields.photoData = null;
+    photoFields.photoMime = null;
+  }
+
+  if (file && file.size > 0) {
+    if (!isAllowedPhotoMime(file.type)) {
+      redirect(`${back}?error=phototype`);
+    }
+    if (file.size > MAX_PHOTO_BYTES) {
+      redirect(`${back}?error=photosize`);
+    }
+    const buffer = await file.arrayBuffer();
+    const bytes = new Uint8Array(buffer.byteLength);
+    bytes.set(new Uint8Array(buffer));
+    photoFields.photoData = bytes;
+    photoFields.photoMime = file.type;
+  }
+
+  const photoUrl = removePhoto ? null : photoUrlInput;
+  return { photoUrl, ...photoFields };
+}
+
 export async function updateStoreAction(formData: FormData) {
   const session = await requireStoreOwner();
 
@@ -225,30 +275,7 @@ export async function updateStoreAction(formData: FormData) {
 
   // --- pharmacist photo handling -----------------------------------------
   const removePhoto = formData.get("removePhoto") === "on";
-  const photoUrlInput = imageLinkField(formData, "pharmacistPhotoUrl", "/dashboard/store");
-  const file = formData.get("pharmacistPhotoFile") as File | null;
-
-  // undefined => leave the stored image unchanged; null => clear it.
-  const photoFields: { photoData?: Uint8Array<ArrayBuffer> | null; photoMime?: string | null } = {};
-
-  if (removePhoto) {
-    photoFields.photoData = null;
-    photoFields.photoMime = null;
-  }
-
-  if (file && file.size > 0) {
-    if (!isAllowedPhotoMime(file.type)) {
-      redirect("/dashboard/store?error=phototype");
-    }
-    if (file.size > MAX_PHOTO_BYTES) {
-      redirect("/dashboard/store?error=photosize");
-    }
-    const buffer = await file.arrayBuffer();
-    const bytes = new Uint8Array(buffer.byteLength);
-    bytes.set(new Uint8Array(buffer));
-    photoFields.photoData = bytes;
-    photoFields.photoMime = file.type;
-  }
+  const { photoUrl, ...photoFields } = await readPharmacistPhotoFields(formData, "/dashboard/store");
 
   // --- storefront/shop cover photo handling ------------------------------
   const removeShopImage = formData.get("removeShopImage") === "on";
@@ -285,15 +312,23 @@ export async function updateStoreAction(formData: FormData) {
   // was silently ignored. A changed link now replaces the upload.
   const current = await prisma.store.findUnique({
     where: { id: session!.storeId },
-    select: { shopImageUrl: true, pharmacist: { select: { photoUrl: true } } },
+    select: {
+      shopImageUrl: true,
+      pharmacists: {
+        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+        take: 1,
+        select: { id: true, photoUrl: true },
+      },
+    },
   });
+  const primary = current?.pharmacists[0] ?? null;
   if (!removeShopImage && shopFields.shopImageData === undefined && shopImageUrlInput &&
       shopImageUrlInput !== current?.shopImageUrl) {
     shopFields.shopImageData = null;
     shopFields.shopImageMime = null;
   }
-  if (!removePhoto && photoFields.photoData === undefined && photoUrlInput &&
-      photoUrlInput !== current?.pharmacist?.photoUrl) {
+  if (!removePhoto && photoFields.photoData === undefined && photoUrl &&
+      photoUrl !== primary?.photoUrl) {
     photoFields.photoData = null;
     photoFields.photoMime = null;
   }
@@ -309,6 +344,7 @@ export async function updateStoreAction(formData: FormData) {
     data: {
       name: storeName,
       licenceNumbers: String(formData.get("licenceNumbers") || "").trim(),
+      licenceValidTill: String(formData.get("licenceValidTill") || "").trim().slice(0, 191) || null,
       licenceHolder: String(formData.get("licenceHolder") || "").trim(),
       address: String(formData.get("address") || "").trim(),
       phone: String(formData.get("phone") || "").trim() || null,
@@ -319,14 +355,112 @@ export async function updateStoreAction(formData: FormData) {
   });
 
   const name = String(formData.get("pharmacistName") || "").trim();
+  const qualification = String(formData.get("pharmacistQualification") || "").trim().slice(0, 191) || null;
   const regNumber = String(formData.get("pharmacistReg") || "").trim();
-  const photoUrl = removePhoto ? null : photoUrlInput;
 
-  await prisma.pharmacist.upsert({
-    where: { storeId: session!.storeId },
-    create: { storeId: session!.storeId, name, regNumber, photoUrl, ...photoFields },
-    update: { name, regNumber, photoUrl, ...photoFields },
+  if (primary) {
+    await prisma.pharmacist.update({
+      where: { id: primary.id },
+      data: { name, qualification, regNumber, photoUrl, ...photoFields },
+    });
+  } else {
+    await prisma.pharmacist.create({
+      data: {
+        storeId: session!.storeId,
+        sortOrder: 0,
+        name,
+        qualification,
+        regNumber,
+        photoUrl,
+        ...photoFields,
+      },
+    });
+  }
+
+  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/store");
+  redirect("/dashboard/store?saved=1");
+}
+
+export async function addPharmacistAction(formData: FormData) {
+  const session = await requireStoreOwner();
+
+  const name = String(formData.get("name") || "").trim();
+  if (!name) redirect("/dashboard/store?error=nopharmacist");
+  const qualification = String(formData.get("qualification") || "").trim().slice(0, 191) || null;
+  const regNumber = String(formData.get("regNumber") || "").trim();
+  const photo = await readPharmacistPhotoFields(formData, "/dashboard/store", {
+    remove: "removePhoto",
+    url: "photoUrl",
+    file: "photoFile",
   });
+
+  const agg = await prisma.pharmacist.aggregate({
+    where: { storeId: session!.storeId },
+    _max: { sortOrder: true },
+  });
+  const nextOrder = (agg._max.sortOrder ?? 0) + 1;
+
+  await prisma.pharmacist.create({
+    data: {
+      storeId: session!.storeId,
+      name,
+      qualification,
+      regNumber,
+      sortOrder: nextOrder,
+      ...photo,
+    },
+  });
+
+  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/store");
+  redirect("/dashboard/store?saved=1");
+}
+
+export async function updatePharmacistAction(formData: FormData) {
+  const session = await requireStoreOwner();
+
+  const id = String(formData.get("id") || "");
+  const name = String(formData.get("name") || "").trim();
+  if (!id || !name) redirect("/dashboard/store?error=nopharmacist");
+
+  const existing = await prisma.pharmacist.findFirst({
+    where: { id, storeId: session!.storeId },
+    select: { id: true, photoUrl: true },
+  });
+  if (!existing) redirect("/dashboard/store");
+
+  const qualification = String(formData.get("qualification") || "").trim().slice(0, 191) || null;
+  const regNumber = String(formData.get("regNumber") || "").trim();
+  const removePhoto = formData.get("removePhoto") === "on";
+  const { photoUrl, ...photoFields } = await readPharmacistPhotoFields(formData, "/dashboard/store", {
+    remove: "removePhoto",
+    url: "photoUrl",
+    file: "photoFile",
+  });
+
+  if (!removePhoto && photoFields.photoData === undefined && photoUrl && photoUrl !== existing.photoUrl) {
+    photoFields.photoData = null;
+    photoFields.photoMime = null;
+  }
+
+  await prisma.pharmacist.update({
+    where: { id: existing.id },
+    data: { name, qualification, regNumber, photoUrl, ...photoFields },
+  });
+
+  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/store");
+  redirect("/dashboard/store?saved=1");
+}
+
+export async function removePharmacistAction(formData: FormData) {
+  const session = await requireStoreOwner();
+
+  const id = String(formData.get("id") || "");
+  if (id) {
+    await prisma.pharmacist.deleteMany({ where: { id, storeId: session!.storeId } });
+  }
 
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/store");
@@ -409,6 +543,8 @@ export async function addStockItemAction(formData: FormData) {
     brand: cap(String(formData.get("brand") || "").trim()),
     generic: cap(String(formData.get("generic") || "").trim()),
     mrp: parseNum(formData.get("mrp")),
+    ptr: parseNum(formData.get("ptr")),
+    ptc: parseNum(formData.get("ptc")),
     unit: cap(String(formData.get("unit") || "").trim()),
   };
 
@@ -428,6 +564,8 @@ export async function addStockItemAction(formData: FormData) {
           brand: existing.brand ?? details.brand,
           generic: existing.generic ?? details.generic,
           mrp: existing.mrp ?? details.mrp,
+          ptr: details.ptr ?? existing.ptr,
+          ptc: details.ptc ?? existing.ptc,
           unit: existing.unit ?? details.unit,
         },
       });
@@ -452,11 +590,14 @@ export async function updateStockQtyAction(formData: FormData) {
 
   const id = String(formData.get("id") || "");
   const quantity = parseQty(formData.get("quantity"));
+  const data: { quantity: number; ptr?: number | null; ptc?: number | null } = { quantity };
+  if (formData.has("ptr")) data.ptr = parseNum(formData.get("ptr"));
+  if (formData.has("ptc")) data.ptc = parseNum(formData.get("ptc"));
 
   // Scope the update to this store's own items.
   await prisma.stockItem.updateMany({
     where: { id, storeId: session!.storeId },
-    data: { quantity },
+    data,
   });
 
   await touchStock(session!.storeId);
@@ -836,9 +977,14 @@ export async function adminUpdateStoreAction(formData: FormData) {
   if (published && formData.get("publishAnyway") !== "on") {
     const current = await prisma.store.findUnique({
       where: { id: storeId },
-      include: { pharmacist: { select: { name: true, regNumber: true, photoUrl: true, photoMime: true } } },
+      include: {
+        pharmacists: {
+          orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+          select: { name: true, regNumber: true, photoUrl: true, photoMime: true },
+        },
+      },
     });
-    if (current && !current.published && complianceGaps(current, current.pharmacist).length > 0) {
+    if (current && !current.published && complianceGaps(current, current.pharmacists).length > 0) {
       redirect(`/admin/stores/${storeId}?error=incomplete`);
     }
   }
